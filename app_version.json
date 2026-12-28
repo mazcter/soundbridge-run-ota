@@ -1,0 +1,9 @@
+{
+    "version_code":  7,
+    "version_name":  "1.6",
+    "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.6/SoundBridgeRun.apk",
+    "apk_size_mb":  215.1,
+    "apk_sha256":  "14bc2f4a7469b110b55e8bbb9639993a452f5126fa912ac0a62ca1f378d9da1d",
+    "notes":  "24/7 GitHub Pages incremental OTA + decoupled GPU server URL",
+    "updated_at":  "2026-12-28 13:38:45"
+}

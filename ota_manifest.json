@@ -1,0 +1,175 @@
+{
+    "native_version_code":  7,
+    "version_code":  7,
+    "version_name":  "1.6",
+    "web_version":  76,
+    "web_version_name":  "1.6.76",
+    "ota_files_prefix":  "/ota_files/",
+    "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.6/SoundBridgeRun.apk",
+    "apk_size_mb":  215.1,
+    "apk_sha256":  "14bc2f4a7469b110b55e8bbb9639993a452f5126fa912ac0a62ca1f378d9da1d",
+    "notes":  "24/7 GitHub Pages incremental OTA + decoupled GPU server URL",
+    "changelog":  [
+                      {
+                          "web_version":  61,
+                          "web_version_name":  "1.6.0",
+                          "notes":  "Cumulative resumable delta OTA + orphan auto-purge + exact active-state diff",
+                          "updated_at":  "2026-12-28 12:47"
+                      },
+                      {
+                          "web_version":  71,
+                          "web_version_name":  "1.6.71",
+                          "notes":  "Fix Spotify 403 (/playlists/items + user-read-private + real error details)",
+                          "updated_at":  "2026-12-28 12:50"
+                      },
+                      {
+                          "web_version":  72,
+                          "web_version_name":  "1.6.72",
+                          "notes":  "Add live /v1/me check for Spotify Premium \u0026 User Management allowlist",
+                          "updated_at":  "2026-12-28 12:53"
+                      },
+                      {
+                          "web_version":  73,
+                          "web_version_name":  "1.6.73",
+                          "notes":  "Fix empty/non-JSON 200 OK response on POST /me/player/queue",
+                          "updated_at":  "2026-12-28 13:03"
+                      },
+                      {
+                          "web_version":  74,
+                          "web_version_name":  "1.6.74",
+                          "notes":  "Full Spotify playlist viewer + time-series Corpus-Matching Bridge Lab",
+                          "updated_at":  "2026-12-28 13:27"
+                      },
+                      {
+                          "web_version":  75,
+                          "web_version_name":  "1.6.75",
+                          "notes":  "8K FMA corpus time-series matcher + RTX 4060 HTDemucs GPU bridge builder",
+                          "updated_at":  "2026-12-28 13:32"
+                      },
+                      {
+                          "web_version":  76,
+                          "web_version_name":  "1.6.76",
+                          "notes":  "24/7 GitHub Pages incremental OTA + decoupled GPU server URL",
+                          "updated_at":  "2026-12-28 13:38"
+                      }
+                  ],
+    "updated_at":  "2026-12-28 13:38:45",
+    "files":  {
+                  "index.html":  {
+                                     "sha256":  "7dbae89245d1cec2215973e03d871a5893addd9cadbb8e8e1f6430291c9b5456",
+                                     "size":  18492
+                                 },
+                  "bridge.html":  {
+                                      "sha256":  "9b9b73580d360d9e24031f3f17c79b5a4d78e5a915a2a7bf477ba433941c0986",
+                                      "size":  12601
+                                  },
+                  "run.css":  {
+                                  "sha256":  "eaf888c317878be51bb4642ee79105df228cef3b77697deae29edea3c204b20b",
+                                  "size":  8787
+                              },
+                  "styles.css":  {
+                                     "sha256":  "f7f1f308328a8bb853e4da081225935c8fe61cf04eb7c7d7d9a44c87952c0510",
+                                     "size":  7700
+                                 },
+                  "fft.js":  {
+                                 "sha256":  "4036ced2f2312e4d36f4657fac31173c860099b4ae92e0fd25b7f7e4e603f722",
+                                 "size":  2565
+                             },
+                  "dsp.js":  {
+                                 "sha256":  "666bb7a6f744d674795d9d77b4ed463f105bbd36494e00a0b28687d9276095cf",
+                                 "size":  18229
+                             },
+                  "grader.js":  {
+                                    "sha256":  "8e58f97551cf439c7666d73d209140d24fb6b9b9bd2fb4a0d6b7dd38dd1047f8",
+                                    "size":  17670
+                                },
+                  "stem_bridge.js":  {
+                                         "sha256":  "f16af921fe371b1d004d4592b3ede90b966a40e387b1d1929bed10d4cd7e011c",
+                                         "size":  10693
+                                     },
+                  "app.js":  {
+                                 "sha256":  "9eb65d925f2833d84856c6aca7688c2cd45705a59468504d99aa69029daf3f22",
+                                 "size":  46897
+                             },
+                  "run_scheduler.js":  {
+                                           "sha256":  "f25584f4799a7b90c8178f0839a5fff6c7aea2ffa0f2d38551b69e530915140d",
+                                           "size":  10393
+                                       },
+                  "run_map.js":  {
+                                     "sha256":  "702155d4d31a201a70fd51ddc55993074e84597b7f15619a8ebbf351b8df9794",
+                                     "size":  16565
+                                 },
+                  "ondevice_analyzer.js":  {
+                                               "sha256":  "0e089ae276b8f85f7d927156e55cb0df148fe775c3b8386357b06bb65740a100",
+                                               "size":  9797
+                                           },
+                  "gapless_engine.js":  {
+                                            "sha256":  "0150e50976167303041e8aed6313f8122401edf9409fa3fe65647d6dd64f94a6",
+                                            "size":  9306
+                                        },
+                  "ondevice_ai.js":  {
+                                         "sha256":  "ed208a4033f1ff82b3dfc10e31671b12249dd3faaa3c2052d6b135826e7dc07f",
+                                         "size":  30964
+                                     },
+                  "corpus_matcher.js":  {
+                                            "sha256":  "cb9c53c4631b390cc3f85ef77310571096ca3f8cfc56b0fc1f9d77a0d126f5a2",
+                                            "size":  14380
+                                        },
+                  "run_app.js":  {
+                                     "sha256":  "24cf545a9d1a4aa999ea0b987aaa33ee1ccba7d05044a6b2bb2c548a99cf1da2",
+                                     "size":  49906
+                                 },
+                  "spotify_companion.js":  {
+                                               "sha256":  "fab618d461f0a87f30273c7a345b04da4cb7282c51795513bc704acbda0a438b",
+                                               "size":  37580
+                                           },
+                  "updater.js":  {
+                                     "sha256":  "0ae602b16fe2acc1281292bde07b357467047ca9e3ef60e9bf2222202c5427d6",
+                                     "size":  11694
+                                 },
+                  "icon.svg":  {
+                                   "sha256":  "0f8a5abc2ca1ab79a16d85605f916826e1bc5ccce6a38f9acb3e3d1f07ade775",
+                                   "size":  1061
+                               },
+                  "manifest.json":  {
+                                        "sha256":  "939be45050b3cb703e93d91cff4d57a333f73485a418fe4deb176b3775521484",
+                                        "size":  513
+                                    },
+                  "offline_pack.json":  {
+                                            "sha256":  "3a989421d64d402de70c9ace3374ffadb1766a1e8e349ccca7a27758a21ca6c2",
+                                            "size":  4178
+                                        },
+                  "offline_bridges.json":  {
+                                               "sha256":  "de6e8e28122a695924259bcf798c6443c6c7952d20d6275a1562b5fcbace2ab9",
+                                               "size":  20357
+                                           },
+                  "models/director.onnx":  {
+                                               "sha256":  "e244907e93347167650273e14df42e40f9c0348bbb962508ea33fbec20406a23",
+                                               "size":  23617
+                                           },
+                  "models/director_config.json":  {
+                                                      "sha256":  "217df6d796e67aee7bcb55778b0b2f868924eaa440b338c61440a0aa0da26671",
+                                                      "size":  1246
+                                                  },
+                  "models/director_weights.json":  {
+                                                       "sha256":  "495abb0345465b97682a3e902ac3d7d970c9e011f7d626d082e808a6007a334b",
+                                                       "size":  124059
+                                                   },
+                  "models/policy.onnx":  {
+                                             "sha256":  "27d9002c54dfa95b1e52428758d88df112640e22f8279c973534b9db9754c800",
+                                             "size":  96889
+                                         },
+                  "models/policy_config.json":  {
+                                                    "sha256":  "b6e29bef764c97e5d191c1c090487eb2f13cede3a87195b1dbd07da12740ce7d",
+                                                    "size":  12554
+                                                },
+                  "models/policy_weights.json":  {
+                                                     "sha256":  "f526500e364e452e1e99efe51875b53bfb8ea74ca20ffb9642b88fc176fb1d44",
+                                                     "size":  511255
+                                                 },
+                  "models/mobile_config.json":  {
+                                                    "sha256":  "bee5603d47b70c099bf9733240934df9d3b065bda0bb9da40f7a321bf011b6ec",
+                                                    "size":  1170
+                                                }
+              }
+}

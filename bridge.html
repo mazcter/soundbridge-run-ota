@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>SoundBridge — On-Device Audio Inpainting</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="hero">
+      <div class="brand">
+        <img src="./icon.svg" alt="SoundBridge" />
+        <div>
+          <h1>SoundBridge</h1>
+          <p>On-device audio-to-audio inpainting · Zero cloud calls</p>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <a href="./index.html" class="pill ok" style="text-decoration:none;">🏃 Run Mode</a>
+        <div id="modelPill" class="pill">Loading…</div>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2 class="card-title">
+        <span>1. Select Local Audio Tracks</span>
+        <span style="font-size:0.74rem;color:var(--muted);font-weight:500;">Processed locally in RAM</span>
+      </h2>
+      <div class="track-grid">
+        <label class="track-box song-a" id="boxA">
+          <input type="file" id="fileA" accept="audio/*" />
+          <span class="track-tag">Song A · Last 3s</span>
+          <span class="track-name" id="nameA">Tap to choose audio file</span>
+          <span class="track-meta" id="metaA">MP3, WAV, M4A, FLAC, OGG</span>
+        </label>
+        <label class="track-box song-b" id="boxB">
+          <input type="file" id="fileB" accept="audio/*" />
+          <span class="track-tag">Song B · First 3s</span>
+          <span class="track-name" id="nameB">Tap to choose audio file</span>
+          <span class="track-meta" id="metaB">MP3, WAV, M4A, FLAC, OGG</span>
+        </label>
+      </div>
+      <div class="btn-row">
+        <button id="demoSynthBtn" class="btn btn-sm" type="button">Load Built-in Demo Clips</button>
+        <button id="loadStudioDemoBtn" class="btn btn-sm" type="button" style="display:none;">Play Cached Studio Demo</button>
+        <button id="playABtn" class="btn btn-sm" type="button" disabled>Play A Tail</button>
+        <button id="playBBtn" class="btn btn-sm" type="button" disabled>Play B Head</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">2. Bridge &amp; Inference Settings</h2>
+      <div class="controls-grid">
+        <div class="field">
+          <label for="gapRange">Bridge Gap <span id="gapVal">2.0s</span></label>
+          <input id="gapRange" type="range" min="0.8" max="2.8" step="0.1" value="2.0" />
+        </div>
+        <div class="field">
+          <label for="xfadeRange">Seam Crossfade <span id="xfadeVal">80 ms</span></label>
+          <input id="xfadeRange" type="range" min="20" max="200" step="10" value="80" />
+        </div>
+        <div class="field">
+          <label for="glIterSelect">Griffin-Lim Iterations</label>
+          <select id="glIterSelect">
+            <option value="16">16 (Fastest)</option>
+            <option value="24" selected>24 (Balanced)</option>
+            <option value="32">32 (High Quality)</option>
+            <option value="48">48 (Max Phase Clarity)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="backendSelect">ONNX Runtime Backend</label>
+          <select id="backendSelect">
+            <option value="wasm" selected>WASM (Best phone compatibility)</option>
+            <option value="webgl">WebGL (GPU, experimental)</option>
+            <option value="auto">Auto (WASM → WebGL fallback)</option>
+          </select>
+        </div>
+        <div class="field" style="grid-column: 1 / -1;">
+          <label for="joinModeSelect">Bridge Engine (v2 Pattern + Grader)</label>
+          <select id="joinModeSelect">
+            <option value="semantic_dj" selected>Semantic AudioSet DJ (527-Class AI · Clean Real-Stem Mix · No Toy Synths)</option>
+            <option value="htdemucs_agent">HTDemucs + Playable Instruments (Experimental · Adds Synth/Indian/Piano)</option>
+            <option value="symbolic_stem">Continuous DJ Arc v4 (Offline Browser · Real Audio Only)</option>
+            <option value="director_ai">Director Agent (Learned AI Chooses Best Tool · Offline)</option>
+            <option value="auto_best">Exhaustive Auto (Score All 5 Offline Tools)</option>
+            <option value="hybrid_neural_eq">Hybrid (Bass-Swap EQ + Neural Pad)</option>
+            <option value="neural_unet">ONNX U-Net Inpainting (Pure Neural Fill)</option>
+            <option value="bass_swap_eq">DJ Bass-Swap EQ (&lt;220 Hz Crossover)</option>
+            <option value="filter_sweep">DJ Filter Sweep + Riser</option>
+            <option value="reverb_wash">Reverb Wash (Dreamy Multi-Tap)</option>
+          </select>
+        </div>
+        <div class="field" style="grid-column: 1 / -1;">
+          <label for="personalitySelect">Taste Personality (Auto-blends or Pick One)</label>
+          <select id="personalitySelect">
+            <option value="auto" selected>Auto Blend (Mixes DJ · Carnatic · Acoustic · Cinematic from sound)</option>
+            <option value="dj">DJ (Phase-Locked Loops · Bass Swaps · Club Synths)</option>
+            <option value="carnatic">Carnatic (Raga Drones · Meend Glides · Tabla &amp; Sustain)</option>
+            <option value="acoustic">Acoustic (Piano Pedal · Cello Swells · Kalimba &amp; Rhodes)</option>
+            <option value="cinematic">Cinematic (Long Crescendos · Ambient Swells &amp; Breath)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="model-row">
+        <span id="modelInfoText">Checking ./models/model.onnx…</span>
+        <label class="btn btn-sm" style="cursor:pointer;">
+          <input type="file" id="customModelInput" accept=".onnx" style="display:none;" />
+          Load Local .onnx
+        </label>
+      </div>
+
+      <div id="fallbackNotice" class="notice"></div>
+    </section>
+
+    <section class="card">
+      <button id="generateBtn" class="btn btn-primary" type="button" disabled>
+        Generate Seamless Bridge
+      </button>
+      <div id="progressWrap" class="progress-wrap">
+        <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+        <div id="statusText" class="status-text">Ready.</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">3. Spectrogram &amp; Waveform Result</h2>
+      <div class="canvas-block">
+        <div class="canvas-label">
+          <span>Input Masked Log-Mel Spectrogram</span>
+          <span id="shapeLabel">[1, 2, 80, 688]</span>
+        </div>
+        <canvas id="inputSpecCanvas" width="688" height="160"></canvas>
+      </div>
+      <div class="canvas-block">
+        <div class="canvas-label">
+          <span>Inpainted Output Log-Mel Spectrogram</span>
+          <span id="modeLabel">Waiting for run</span>
+        </div>
+        <canvas id="outputSpecCanvas" width="688" height="160"></canvas>
+      </div>
+      <div class="canvas-block">
+        <div class="canvas-label">
+          <span>Bridged Waveform (Song A · Bridge · Song B)</span>
+          <span id="durLabel">—</span>
+        </div>
+        <canvas id="waveCanvas" class="wave-canvas" width="688" height="120"></canvas>
+      </div>
+
+      <audio id="resultAudio" controls preload="auto"></audio>
+      <div class="btn-row">
+        <a id="downloadBtn" class="btn btn-sm" download="soundbridge_output.wav" style="pointer-events:none;opacity:0.45;">
+          Download WAV
+        </a>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="stat-k">Model Time</div>
+          <div class="stat-v" id="statModelMs">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-k">Audio Time</div>
+          <div class="stat-v" id="statGlMs">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-k">Sample Rate</div>
+          <div class="stat-v" id="statSr">22050 Hz</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="graderCard" style="display:none;">
+      <h2 class="card-title">
+        <span>4. Transition Grade &amp; Pattern Analysis</span>
+        <span id="gradeBadge" class="pill ok">— / 100</span>
+      </h2>
+      <div class="pair-meta" id="pairMetaText">—</div>
+      <div class="compare-line" id="compareLine" style="display:none;"></div>
+      <div id="neuralPanel" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(167,139,250,0.45);background:rgba(139,92,246,0.10);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:0.8rem;font-weight:700;color:#ddd6fe;">Meta Neural Ear (audiobox-aesthetics)</span>
+          <span id="neuralBadge" class="pill ok" style="font-size:0.7rem;">— / 100</span>
+        </div>
+        <div class="bars">
+          <div class="bar-row"><span>Enjoyment (CE)</span><div class="bar-track"><div id="barCE" class="bar-fill" style="background:linear-gradient(90deg,#a78bfa,#38bdf8);"></div></div><b id="valCE">—</b></div>
+          <div class="bar-row"><span>Quality (PQ)</span><div class="bar-track"><div id="barPQ" class="bar-fill" style="background:linear-gradient(90deg,#a78bfa,#34d399);"></div></div><b id="valPQ">—</b></div>
+          <div class="bar-row"><span>Richness (PC)</span><div class="bar-track"><div id="barPC" class="bar-fill" style="background:linear-gradient(90deg,#a78bfa,#fbbf24);"></div></div><b id="valPC">—</b></div>
+          <div class="bar-row"><span>Clarity (CU)</span><div class="bar-track"><div id="barCU" class="bar-fill" style="background:linear-gradient(90deg,#a78bfa,#38bdf8);"></div></div><b id="valCU">—</b></div>
+        </div>
+      </div>
+      <div class="bars">
+        <div class="bar-row"><span id="lblBeat">Beat &amp; Phase Lock</span><div class="bar-track"><div id="barBeat" class="bar-fill"></div></div><b id="valBeat">—</b></div>
+        <div class="bar-row" id="rowTempo" style="display:none;"><span>Tempo Naturalness</span><div class="bar-track"><div id="barTempo" class="bar-fill"></div></div><b id="valTempo">—</b></div>
+        <div class="bar-row"><span id="lblHarm">Harmonic / Key</span><div class="bar-track"><div id="barHarm" class="bar-fill"></div></div><b id="valHarm">—</b></div>
+        <div class="bar-row" id="rowVox" style="display:none;"><span>Vocal Clarity</span><div class="bar-track"><div id="barVox" class="bar-fill"></div></div><b id="valVox">—</b></div>
+        <div class="bar-row"><span id="lblEnergy">Energy / Pacing</span><div class="bar-track"><div id="barEnergy" class="bar-fill"></div></div><b id="valEnergy">—</b></div>
+        <div class="bar-row" id="rowSeam"><span id="lblSeam">Seam Smoothness</span><div class="bar-track"><div id="barSeam" class="bar-fill"></div></div><b id="valSeam">—</b></div>
+        <div class="bar-row" id="rowLen" style="display:none;"><span>Length &amp; Build-Up</span><div class="bar-track"><div id="barLen" class="bar-fill"></div></div><b id="valLen">—</b></div>
+        <div class="bar-row" id="rowClarity"><span>Bridge Clarity</span><div class="bar-track"><div id="barClarity" class="bar-fill"></div></div><b id="valClarity">—</b></div>
+      </div>
+      <div class="btn-row" style="align-items:center;margin-top:12px;">
+        <span style="font-size:0.78rem;color:var(--muted);">Rate this bridge (trains future critic):</span>
+        <button id="voteUpBtn" class="btn btn-sm" type="button">👍 Good</button>
+        <button id="voteDownBtn" class="btn btn-sm" type="button">👎 Needs Work</button>
+        <button id="exportVotesBtn" class="btn btn-sm" type="button">Export Ratings</button>
+        <span id="voteStatus" style="font-size:0.74rem;color:var(--muted);"></span>
+      </div>
+    </section>
+
+    <p class="footer-note">
+      Offline-capable PWA · All decoding, Mel STFT, ONNX inference, and Fast Griffin-Lim run locally on your device.
+    </p>
+  </main>
+
+  <script src="./fft.js"></script>
+  <script src="./dsp.js"></script>
+  <script src="./grader.js"></script>
+  <script src="./stem_bridge.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

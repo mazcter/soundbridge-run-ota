@@ -1,0 +1,19 @@
+{
+  "name": "SoundBridge — On-Device Audio Inpainting",
+  "short_name": "SoundBridge",
+  "description": "Self-supervised audio-to-audio transition generator running 100% locally on your phone.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090d16",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

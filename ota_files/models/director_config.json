@@ -1,0 +1,69 @@
+{
+  "model_file": "director.onnx",
+  "input_name": "features",
+  "output_name": "scores",
+  "feature_dim": 18,
+  "tool_names": [
+    "neural_unet",
+    "bass_swap_eq",
+    "filter_sweep",
+    "reverb_wash",
+    "hybrid_neural_eq"
+  ],
+  "feat_mean": [
+    -0.020615,
+    0.0605,
+    0.131944,
+    0.326583,
+    0.309933,
+    0.864333,
+    0.921595,
+    0.18716,
+    0.187602,
+    0.055677,
+    0.448116,
+    0.438588,
+    0.151785,
+    0.253993,
+    0.249387,
+    0.473075,
+    0.477258,
+    0.826992
+  ],
+  "feat_std": [
+    0.774892,
+    0.837455,
+    0.112503,
+    0.174514,
+    0.167964,
+    0.159085,
+    0.082632,
+    0.066571,
+    0.070268,
+    0.05674,
+    0.202381,
+    0.188714,
+    0.144999,
+    0.148303,
+    0.134329,
+    0.204332,
+    0.20444,
+    0.121564
+  ],
+  "metrics": {
+    "val_samples": 60,
+    "top1_acc": 0.4333,
+    "director_avg_score": 86.67,
+    "best_single_tool_avg": 86.6,
+    "oracle_upper_bound": 86.94,
+    "per_tool_val_avg": {
+      "neural_unet": 85.52,
+      "bass_swap_eq": 86.45,
+      "filter_sweep": 86.6,
+      "reverb_wash": 86.34,
+      "hybrid_neural_eq": 86.31
+    },
+    "onnx_max_abs_err": 1e-07,
+    "onnx_size_kb": 23.06
+  }
+}

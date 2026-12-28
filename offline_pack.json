@@ -1,0 +1,162 @@
+{
+  "created_at": "2026-12-25 16:13:52",
+  "offline_bundle": true,
+  "count": 5,
+  "tracks": [
+    {
+      "id": "25 Pinda Da Sardar (EDM Mix)",
+      "title": "25 Pinda Da Sardar (EDM Mix)",
+      "filename": "25 Pinda Da Sardar (EDM Mix).mp3",
+      "duration_sec": 269.5,
+      "bpm": 123.0,
+      "cadence_fit_bpm": 123.0,
+      "zone": 3,
+      "key": "E min",
+      "camelot": "9A",
+      "key_conf": 0.95,
+      "features": {
+        "tempo": 123.0,
+        "danceability": 0.844,
+        "runability": 0.787,
+        "energy": 0.752,
+        "valence": 0.405,
+        "acousticness": 0.236,
+        "instrumentalness": 0.243,
+        "speechiness": 0.587,
+        "loudness": -11.23
+      },
+      "tags": [
+        "Dance music",
+        "Disco",
+        "House music"
+      ],
+      "audio_url": "./offline_audio/0.mp3",
+      "index": 0,
+      "offline": true
+    },
+    {
+      "id": "Jaaneman Jaaneman (EDM Mix)",
+      "title": "Jaaneman Jaaneman (EDM Mix)",
+      "filename": "Jaaneman Jaaneman (EDM Mix).mp3",
+      "duration_sec": 179.8,
+      "bpm": 129.2,
+      "cadence_fit_bpm": 129.2,
+      "zone": 3,
+      "key": "A min",
+      "camelot": "8A",
+      "key_conf": 0.98,
+      "features": {
+        "tempo": 129.2,
+        "danceability": 0.887,
+        "runability": 0.848,
+        "energy": 0.798,
+        "valence": 0.426,
+        "acousticness": 0.232,
+        "instrumentalness": 0.045,
+        "speechiness": 0.771,
+        "loudness": -7.75
+      },
+      "tags": [
+        "Music of Asia",
+        "Singing",
+        "Music of Africa"
+      ],
+      "audio_url": "./offline_audio/1.mp3",
+      "index": 1,
+      "offline": true
+    },
+    {
+      "id": "Patakha Guddi - A.R. Rahman",
+      "title": "Patakha Guddi - A.R. Rahman",
+      "filename": "Patakha Guddi - A.R. Rahman.mp3",
+      "duration_sec": 248.7,
+      "bpm": 136.0,
+      "cadence_fit_bpm": 136.0,
+      "zone": 3,
+      "key": "A min",
+      "camelot": "8A",
+      "key_conf": 0.97,
+      "features": {
+        "tempo": 136.0,
+        "danceability": 0.801,
+        "runability": 0.709,
+        "energy": 0.718,
+        "valence": 0.378,
+        "acousticness": 0.308,
+        "instrumentalness": 0.0,
+        "speechiness": 0.698,
+        "loudness": -13.26
+      },
+      "tags": [
+        "Music of Bollywood",
+        "Singing",
+        "Music of Asia"
+      ],
+      "audio_url": "./offline_audio/2.mp3",
+      "index": 2,
+      "offline": true
+    },
+    {
+      "id": "The Weeknd - Blinding Lights",
+      "title": "The Weeknd - Blinding Lights",
+      "filename": "The Weeknd - Blinding Lights.mp3",
+      "duration_sec": 203.3,
+      "bpm": 86.1,
+      "cadence_fit_bpm": 172.3,
+      "zone": 4,
+      "key": "F maj",
+      "camelot": "7B",
+      "key_conf": 0.99,
+      "features": {
+        "tempo": 86.1,
+        "danceability": 0.71,
+        "runability": 0.802,
+        "energy": 0.772,
+        "valence": 0.829,
+        "acousticness": 0.235,
+        "instrumentalness": 0.151,
+        "speechiness": 0.645,
+        "loudness": -8.36
+      },
+      "tags": [
+        "Rhythm and blues",
+        "Funk",
+        "Pop music"
+      ],
+      "audio_url": "./offline_audio/3.mp3",
+      "index": 3,
+      "offline": true
+    },
+    {
+      "id": "To Aqui Pensando (Funk Mix)",
+      "title": "To Aqui Pensando (Funk Mix)",
+      "filename": "To Aqui Pensando (Funk Mix).mp3",
+      "duration_sec": 16.2,
+      "bpm": 123.0,
+      "cadence_fit_bpm": 123.0,
+      "zone": 3,
+      "key": "A min",
+      "camelot": "8A",
+      "key_conf": 0.96,
+      "features": {
+        "tempo": 123.0,
+        "danceability": 0.709,
+        "runability": 0.706,
+        "energy": 0.743,
+        "valence": 0.386,
+        "acousticness": 0.297,
+        "instrumentalness": 0.0,
+        "speechiness": 0.737,
+        "loudness": -11.84
+      },
+      "tags": [
+        "Funk",
+        "Rhythm and blues",
+        "Afrobeat"
+      ],
+      "audio_url": "./offline_audio/4.mp3",
+      "index": 4,
+      "offline": true
+    }
+  ]
+}
