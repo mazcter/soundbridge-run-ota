@@ -1,7 +1,7 @@
 /* SoundBridge offline-first Service Worker.
  * Caches app shell, DSP code, ONNX model, mobile_config.json, and local ort assets.
  */
-const CACHE_NAME = "soundbridge-v51";
+const CACHE_NAME = "soundbridge-v52";
 const OFFLINE_AUDIO_CACHE = "soundbridge-offline-audio-v1";
 const PRECACHE_URLS = [
   "./",
@@ -14,7 +14,6 @@ const PRECACHE_URLS = [
   "./grader.js",
   "./stem_bridge.js",
   "./app.js",
-  "./run.html",
   "./run.css",
   "./run_scheduler.js",
   "./run_map.js",
@@ -29,6 +28,10 @@ const PRECACHE_URLS = [
 ];
 
 const OPTIONAL_URLS = [
+  "./run.html",
+  "./bridge.html",
+  "./data/corpus_8k_feats.bin",
+  "./data/corpus_8k_meta.json",
   "./offline_pack.json",
   "./offline_bridges.json",
   "./models/model.onnx",

@@ -1,59 +1,29 @@
 {
-    "native_version_code":  7,
-    "version_code":  7,
-    "version_name":  "1.6",
-    "web_version":  76,
-    "web_version_name":  "1.6.76",
+    "native_version_code":  8,
+    "version_code":  8,
+    "version_name":  "1.7",
+    "web_version":  81,
+    "web_version_name":  "1.7.81",
     "ota_files_prefix":  "/ota_files/",
-    "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.6/SoundBridgeRun.apk",
-    "apk_size_mb":  215.1,
-    "apk_sha256":  "14bc2f4a7469b110b55e8bbb9639993a452f5126fa912ac0a62ca1f378d9da1d",
-    "notes":  "24/7 GitHub Pages incremental OTA + decoupled GPU server URL",
+    "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.7/SoundBridgeRun.apk",
+    "apk_size_mb":  215.8,
+    "apk_sha256":  "acb4f936ed8c311d1e9c98cecffa011814149574d39f61700eb005ffb538cb45",
+    "notes":  "v1.7 offline-complete: corpus_matcher.js + 8K offline search (1.2 MB) + cached playlist + SW fix",
     "changelog":  [
                       {
-                          "web_version":  61,
-                          "web_version_name":  "1.6.0",
-                          "notes":  "Cumulative resumable delta OTA + orphan auto-purge + exact active-state diff",
-                          "updated_at":  "2026-12-28 12:47"
-                      },
-                      {
                           "web_version":  71,
-                          "web_version_name":  "1.6.71",
-                          "notes":  "Fix Spotify 403 (/playlists/items + user-read-private + real error details)",
-                          "updated_at":  "2026-12-28 12:50"
+                          "web_version_name":  "1.7.0",
+                          "notes":  "100% offline-ready: bundled corpus_matcher.js + 8K index (1.2 MB) + cached playlist + GitHub Pages OTA default",
+                          "updated_at":  "2026-12-28 13:45"
                       },
                       {
-                          "web_version":  72,
-                          "web_version_name":  "1.6.72",
-                          "notes":  "Add live /v1/me check for Spotify Premium \u0026 User Management allowlist",
-                          "updated_at":  "2026-12-28 12:53"
-                      },
-                      {
-                          "web_version":  73,
-                          "web_version_name":  "1.6.73",
-                          "notes":  "Fix empty/non-JSON 200 OK response on POST /me/player/queue",
-                          "updated_at":  "2026-12-28 13:03"
-                      },
-                      {
-                          "web_version":  74,
-                          "web_version_name":  "1.6.74",
-                          "notes":  "Full Spotify playlist viewer + time-series Corpus-Matching Bridge Lab",
-                          "updated_at":  "2026-12-28 13:27"
-                      },
-                      {
-                          "web_version":  75,
-                          "web_version_name":  "1.6.75",
-                          "notes":  "8K FMA corpus time-series matcher + RTX 4060 HTDemucs GPU bridge builder",
-                          "updated_at":  "2026-12-28 13:32"
-                      },
-                      {
-                          "web_version":  76,
-                          "web_version_name":  "1.6.76",
-                          "notes":  "24/7 GitHub Pages incremental OTA + decoupled GPU server URL",
-                          "updated_at":  "2026-12-28 13:38"
+                          "web_version":  81,
+                          "web_version_name":  "1.7.81",
+                          "notes":  "v1.7 offline-complete: corpus_matcher.js + 8K offline search (1.2 MB) + cached playlist + SW fix",
+                          "updated_at":  "2026-12-28 13:46"
                       }
                   ],
-    "updated_at":  "2026-12-28 13:38:45",
+    "updated_at":  "2026-12-28 13:46:30",
     "files":  {
                   "index.html":  {
                                      "sha256":  "7dbae89245d1cec2215973e03d871a5893addd9cadbb8e8e1f6430291c9b5456",
@@ -112,16 +82,16 @@
                                          "size":  30964
                                      },
                   "corpus_matcher.js":  {
-                                            "sha256":  "cb9c53c4631b390cc3f85ef77310571096ca3f8cfc56b0fc1f9d77a0d126f5a2",
-                                            "size":  14380
+                                            "sha256":  "79882c01774bcff4228a178086c970bbd83a7e352391885c252a8b0c96d006a0",
+                                            "size":  20249
                                         },
                   "run_app.js":  {
                                      "sha256":  "24cf545a9d1a4aa999ea0b987aaa33ee1ccba7d05044a6b2bb2c548a99cf1da2",
                                      "size":  49906
                                  },
                   "spotify_companion.js":  {
-                                               "sha256":  "fab618d461f0a87f30273c7a345b04da4cb7282c51795513bc704acbda0a438b",
-                                               "size":  37580
+                                               "sha256":  "5d52a488debab3ca3483e6ead45e3fe9fa651b6a397c95c1051d2804cba7e869",
+                                               "size":  40653
                                            },
                   "updater.js":  {
                                      "sha256":  "0ae602b16fe2acc1281292bde07b357467047ca9e3ef60e9bf2222202c5427d6",
@@ -170,6 +140,14 @@
                   "models/mobile_config.json":  {
                                                     "sha256":  "bee5603d47b70c099bf9733240934df9d3b065bda0bb9da40f7a321bf011b6ec",
                                                     "size":  1170
-                                                }
+                                                },
+                  "data/corpus_8k_feats.bin":  {
+                                                   "sha256":  "1af3d7acc5fb59d1b14af5ffce14749416aee042598f60eab517692c4f84a1fb",
+                                                   "size":  671916
+                                               },
+                  "data/corpus_8k_meta.json":  {
+                                                   "sha256":  "1013c6ee22c8d22e0fde36047029182b68a0397712b3292f59c8976d807a02f3",
+                                                   "size":  523996
+                                               }
               }
 }

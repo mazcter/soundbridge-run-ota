@@ -13,6 +13,7 @@
   const TOK_KEY = "soundbridge_spotify_tokens_v1";
   const PKCE_KEY = "soundbridge_spotify_pkce_v1";
   const CID_KEY = "soundbridge_spotify_cid_v1";
+  const LAST_PL_KEY = "soundbridge_spotify_last_pl_v1";
   const SCOPES = [
     "user-read-private",
     "user-read-playback-state",
@@ -544,6 +545,35 @@
       }
       await build8kGpuBridge(0);
     } catch (e) {
+      // Seamless Airplane Mode fallback: search ALL 7,999 indexed songs directly on the phone!
+      if (window.SoundBridgeCorpusMatcher && window.SoundBridgeCorpusMatcher.searchOffline8kPairs) {
+        try {
+          const off = await window.SoundBridgeCorpusMatcher.searchOffline8kPairs(spA, spB, 5);
+          active8kSpMeta = off;
+          active8kMatches = off.matches || [];
+          if (el.cmMatchesList) {
+            el.cmMatchesList.innerHTML = active8kMatches.map((m, i) =>
+              `<div class="q-item" style="padding:6px 8px;display:flex;justify-content:space-between;align-items:center;">`
+              + `<div style="min-width:0;flex:1;">`
+              + `<div style="font-size:0.73rem;font-weight:700;">#${i + 1} ${esc(m.title_a)} → ${esc(m.title_b)}</div>`
+              + `<div style="font-size:0.65rem;opacity:0.78;">${m.bpm_a}→${m.bpm_b} BPM · ${esc(m.camelot_a)}→${esc(m.camelot_b)} · ${m.tail_profile}→${m.head_profile} · TS ${m.breakdown.seam_ts}%</div>`
+              + `</div>`
+              + `<span style="font-size:0.72rem;font-weight:800;color:${m.verdict === "Strong" ? "#34d399" : (m.verdict === "Good" ? "#6ee7b7" : (m.verdict === "Partial" ? "#fbbf24" : "#f87171"))};">${m.score}%</span>`
+              + `</div>`
+            ).join("");
+          }
+          const top = active8kMatches[0];
+          if (el.cmMetrics && top) {
+            el.cmMetrics.innerHTML =
+              `<b>Offline 8K Match #1:</b> <b>${top.score}% (${top.verdict})</b> — ${esc(top.title_a)} → ${esc(top.title_b)}<br>` +
+              `<b>Node Fit:</b> A ${top.breakdown.match_a}% · B ${top.breakdown.match_b}% · ΔBPM/ΔE ${top.breakdown.delta_fit}% · Seam TS ${top.breakdown.seam_ts}%<br>` +
+              `<b>Seam TS:</b> RMS Δ ${top.breakdown.rms_jump_db >= 0 ? "+" : ""}${top.breakdown.rms_jump_db} dB · Bass ${top.breakdown.bass_cont}% · Bright Δ ${top.breakdown.brightness_shift_hz} Hz · Onset ${top.breakdown.onset_cont}%<br>` +
+              `<span style="opacity:0.78;">Searched ${off.corpus_count.toLocaleString()} songs OFFLINE on-device in ${off.search_ms} ms. Tap "Offline 5-Song" to hear playable bridges without Wi-Fi, or connect to PC Wi-Fi to render FMA GPU audio.</span>`;
+          }
+          if (el.cmStatus) el.cmStatus.textContent = `✓ Offline 8K search complete (${off.search_ms} ms) — PC GPU server unreachable for FMA WAV render.`;
+          return;
+        } catch (_) {}
+      }
       if (el.cmStatus) el.cmStatus.textContent = `8K search failed (${e.message}). Connect to PC Wi-Fi or use Offline 5-Song.`;
     } finally {
       if (el.cmSearch8kBtn) el.cmSearch8kBtn.disabled = tracks.length < 2;
@@ -645,6 +675,7 @@
       el.queueNowBtn.disabled = !tracks.length;
       renderFullPlaylist();
       populateCorpusSelectors();
+      saveJson(LAST_PL_KEY, { tracks, enrichedCount, savedAt: Date.now() });
       setStatus(
         enrichedCount > 0
           ? `Ready! ${tracks.length} songs (${enrichedCount} with real BPM/key/energy) · Turn on Spotify 5-8s Crossfade!`
@@ -759,6 +790,16 @@
     nativeAuth.consumePendingUrl().then((p) => { if (p && p.url) handleRedirectUrl(p.url); }).catch(() => {});
   } else if (window.location.search.indexOf("code=") >= 0) {
     handleRedirectUrl(window.location.href);
+  }
+
+  // Restore cached Spotify playlist for offline viewing, AI ranking, & 8K Corpus Lab even in Airplane Mode!
+  const cachedPl = loadJson(LAST_PL_KEY);
+  if (cachedPl && Array.isArray(cachedPl.tracks) && cachedPl.tracks.length) {
+    tracks = cachedPl.tracks;
+    enrichedCount = Number(cachedPl.enrichedCount || 0);
+    renderFullPlaylist();
+    populateCorpusSelectors();
+    if (!navigator.onLine) setStatus(`Offline mode: showing cached playlist (${tracks.length} songs).`);
   }
 
   syncAuthUI();

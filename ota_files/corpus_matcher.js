@@ -351,10 +351,145 @@
     g.fillStyle = "#38bdf8"; g.fillText("Brightness", 96, h - 3);
   }
 
+  let _off8kCache = null;
+  async function loadOffline8kIndex() {
+    if (_off8kCache) return _off8kCache;
+    const [binR, metaR] = await Promise.all([
+      fetch("./data/corpus_8k_feats.bin"),
+      fetch("./data/corpus_8k_meta.json")
+    ]);
+    if (!binR.ok || !metaR.ok) throw new Error("Offline 8K index missing");
+    const feats = new Float32Array(await binR.arrayBuffer());
+    const meta = await metaR.json();
+    _off8kCache = { feats, count: meta.count || 0, tracks: meta.tracks || [] };
+    return _off8kCache;
+  }
+
+  function camLabel(num, letBit) {
+    return `${num}${letBit === 1 ? "B" : "A"}`;
+  }
+
+  function profileLbl(slope, bass) {
+    if (slope > 0.55) return "build-up";
+    if (slope < -0.55) return "fade-out";
+    if (bass < 0.20) return "sparse/vocal";
+    return "steady-drop";
+  }
+
+  async function searchOffline8kPairs(spA, spB, topK = 5) {
+    const t0 = performance.now();
+    const idx = await loadOffline8kIndex();
+    const f = idx.feats, n = idx.count, D = 21;
+    const pA = parseCamelot(spA.camelot) || { n: 0, l: "A" };
+    const pB = parseCamelot(spB.camelot) || { n: 0, l: "A" };
+
+    function nodeSim(sp, cp, i) {
+      const o = i * D;
+      const tFit = tempoFit(sp.bpm, f[o]);
+      let cFit = 0.65;
+      if (cp.n > 0) {
+        const cn = idx.tracks[i][2], cl = idx.tracks[i][3] === 1 ? "B" : "A";
+        const diff = Math.min((cn - cp.n + 12) % 12, (cp.n - cn + 12) % 12);
+        if (diff === 0 && cl === cp.l) cFit = 1.0;
+        else if (diff === 0) cFit = 0.90;
+        else if (diff === 1 && cl === cp.l) cFit = 0.88;
+        else if (diff === 1) cFit = 0.72;
+        else if (diff === 2 && cl === cp.l) cFit = 0.68;
+        else cFit = 0.35;
+      }
+      const eFit = clamp(1 - Math.abs(f[o + 2] - feat(sp, "energy", 0.65)) / 0.50, 0, 1);
+      const dFit = clamp(1 - Math.abs(f[o + 5] - feat(sp, "danceability", 0.65)) / 0.55, 0, 1);
+      const aFit = clamp(1 - Math.abs(f[o + 6] - feat(sp, "acousticness", 0.25)) / 0.65, 0, 1);
+      const vFit = clamp(1 - Math.abs(f[o + 7] - feat(sp, "valence", 0.50)) / 0.60, 0, 1);
+      const lFit = clamp(1 - Math.abs(f[o + 3] - feat(sp, "loudness", -10)) / 14, 0, 1);
+      return 0.30 * tFit + 0.26 * cFit + 0.22 * eFit + 0.22 * (0.35 * dFit + 0.30 * aFit + 0.20 * vFit + 0.15 * lFit);
+    }
+
+    const simA = new Float32Array(n), simB = new Float32Array(n);
+    const ordA = new Array(n), ordB = new Array(n);
+    for (let i = 0; i < n; i++) {
+      simA[i] = nodeSim(spA, pA, i);
+      simB[i] = nodeSim(spB, pB, i);
+      ordA[i] = i; ordB[i] = i;
+    }
+    ordA.sort((a, b) => simA[b] - simA[a]);
+    ordB.sort((a, b) => simB[b] - simB[a]);
+    const topA = ordA.slice(0, Math.min(26, n));
+    const topB = ordB.slice(0, Math.min(26, n));
+    const spDE = feat(spB, "energy", 0.65) - feat(spA, "energy", 0.65);
+    const spDBpm = bestBpmRatio(spA.bpm, spB.bpm).delta;
+
+    const pairs = [];
+    for (const ia of topA) {
+      const oa = ia * D;
+      for (const ib of topB) {
+        if (ia === ib) continue;
+        const ob = ib * D;
+        const cDBpm = bestBpmRatio(f[oa], f[ob]).delta;
+        const cDE = f[ob + 2] - f[oa + 2];
+        const dBpmFit = clamp(1 - Math.abs(spDBpm - cDBpm) / 28, 0, 1);
+        const dEFit = (spDE * cDE >= -0.005) ? clamp(1 - Math.abs(spDE - cDE) / 0.45, 0, 1) : clamp(0.45 - Math.abs(spDE - cDE), 0, 0.45);
+        const deltaFit = 0.5 * dBpmFit + 0.5 * dEFit;
+
+        const rmsJump = f[ob + 10] - f[oa + 15];
+        const rmsCont = clamp(1 - Math.abs(rmsJump) / 14, 0, 1);
+        const bassCont = clamp(1 - Math.abs(f[ob + 12] - f[oa + 17]) / 0.45, 0, 1);
+        const cenShift = Math.abs(f[ob + 13] - f[oa + 18]);
+        const cenCont = clamp(1 - cenShift / 2400, 0, 1);
+        const onCont = clamp(1 - Math.abs(f[ob + 14] - f[oa + 20]) / Math.max(1.5, f[oa + 20], f[ob + 14]), 0, 1);
+        const seamTs = 0.30 * rmsCont + 0.28 * bassCont + 0.22 * cenCont + 0.20 * onCont;
+        const score = 100 * (0.55 * 0.5 * (simA[ia] + simB[ib]) + 0.20 * deltaFit + 0.25 * seamTs);
+        const ta = idx.tracks[ia], tb = idx.tracks[ib];
+        pairs.push({
+          index_a: ia, index_b: ib,
+          path_a: ta[5], path_b: tb[5],
+          title_a: ta[0], title_b: tb[0],
+          bpm_a: ta[1], bpm_b: tb[1],
+          camelot_a: camLabel(ta[2], ta[3]), camelot_b: camLabel(tb[2], tb[3]),
+          dur_a: ta[4], dur_b: tb[4],
+          energy_a: Math.round(f[oa + 2] * 100) / 100,
+          energy_b: Math.round(f[ob + 2] * 100) / 100,
+          c_delta_bpm: Math.round(cDBpm * 10) / 10,
+          c_delta_e: Math.round(cDE * 100) / 100,
+          tail_profile: profileLbl(f[oa + 16], f[oa + 17]),
+          head_profile: profileLbl(f[ob + 11], f[ob + 12]),
+          score: Math.round(score * 10) / 10,
+          verdict: score >= 82 ? "Strong" : (score >= 70 ? "Good" : (score >= 58 ? "Partial" : "Weak")),
+          breakdown: {
+            match_a: Math.round(simA[ia] * 100),
+            match_b: Math.round(simB[ib] * 100),
+            delta_fit: Math.round(deltaFit * 100),
+            seam_ts: Math.round(seamTs * 100),
+            bass_cont: Math.round(bassCont * 100),
+            brightness_shift_hz: Math.round(cenShift),
+            onset_cont: Math.round(onCont * 100),
+            rms_jump_db: Math.round(rmsJump * 10) / 10
+          }
+        });
+      }
+    }
+    pairs.sort((a, b) => b.score - a.score);
+    const picked = [], uA = new Set(), uB = new Set();
+    for (const p of pairs) {
+      if (uA.has(p.index_a) || uB.has(p.index_b)) continue;
+      picked.push(p); uA.add(p.index_a); uB.add(p.index_b);
+      if (picked.length >= topK) break;
+    }
+    return {
+      ok: true,
+      offline: true,
+      corpus_count: n,
+      possible_pairs: n * Math.max(0, n - 1),
+      search_ms: Math.round((performance.now() - t0) * 10) / 10,
+      matches: picked
+    };
+  }
+
   global.SoundBridgeCorpusMatcher = {
     camelotFit,
     tempoFit,
     matchPairToCorpus,
+    searchOffline8kPairs,
     analyzeMatchedCorpusBridge,
     drawTimeSeriesCanvas
   };
