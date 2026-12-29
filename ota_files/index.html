@@ -268,6 +268,11 @@
           <input id="spBridgeFadeInput" type="range" min="0.6" max="3.2" step="0.2" value="1.8" style="flex:1;" />
         </div>
         <div class="sub" id="spBridgeStatus" style="margin-top:4px;color:#93c5fd;">Auto-bridge ON: searches all 7,999 songs for the best bridge track M (A→M→B) &amp; ducks/pauses Spotify smoothly.</div>
+        <div class="btn-row" id="spVoteRow" style="margin-top:4px;gap:6px;display:none;align-items:center;">
+          <span class="sub" id="spVoteLabel" style="flex:1;">Rate last bridge:</span>
+          <button id="spVoteGoodBtn" class="btn btn-sm" type="button" style="padding:2px 8px;">👍 Smooth</button>
+          <button id="spVoteBadBtn" class="btn btn-sm" type="button" style="padding:2px 8px;">👎 Clash</button>
+        </div>
         <div class="sub" id="spNowText" style="margin-top:5px;">Spotify playback: idle</div>
         <div class="sub" id="spQueueLog" style="margin-top:3px;color:#6ee7b7;"></div>
 

@@ -2,13 +2,13 @@
     "native_version_code":  9,
     "version_code":  9,
     "version_name":  "1.8",
-    "web_version":  91,
-    "web_version_name":  "1.8.91",
+    "web_version":  92,
+    "web_version_name":  "1.8.92",
     "ota_files_prefix":  "/ota_files/",
     "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.8/SoundBridgeRun.apk",
     "apk_size_mb":  215.8,
     "apk_sha256":  "435b01c91e9e277093b0fc397fef2d0b767b869af714cfc59a2ffb697fc08507",
-    "notes":  "v1.8: mixed-content fix (8K HTTP LAN works!) + in-app Spotify playback controls + no silent 5-song demo fallback",
+    "notes":  "AST-527 genre matching + BridgeRankerV2 (Spearman 0.810, MAE 5.77) + why-diagnostics + playtime feedback",
     "changelog":  [
                       {
                           "web_version":  81,
@@ -21,13 +21,19 @@
                           "web_version_name":  "1.8.91",
                           "notes":  "v1.8: mixed-content fix (8K HTTP LAN works!) + in-app Spotify playback controls + no silent 5-song demo fallback",
                           "updated_at":  "2026-12-29 13:40"
+                      },
+                      {
+                          "web_version":  92,
+                          "web_version_name":  "1.8.92",
+                          "notes":  "AST-527 genre matching + BridgeRankerV2 (Spearman 0.810, MAE 5.77) + why-diagnostics + playtime feedback",
+                          "updated_at":  "2026-12-29 14:00"
                       }
                   ],
-    "updated_at":  "2026-12-29 13:40:59",
+    "updated_at":  "2026-12-29 14:00:19",
     "files":  {
                   "index.html":  {
-                                     "sha256":  "aa2809c32fe7b3c28cc42c435aca888a6488fb820a4545c9ed71afb97593b8bc",
-                                     "size":  21669
+                                     "sha256":  "f6f1cf3dfb5723dc70c0879bfbaf1755f722fcb9eb95ef31ef6036fe834fa410",
+                                     "size":  22109
                                  },
                   "bridge.html":  {
                                       "sha256":  "9b9b73580d360d9e24031f3f17c79b5a4d78e5a915a2a7bf477ba433941c0986",
@@ -90,8 +96,8 @@
                                      "size":  49906
                                  },
                   "spotify_companion.js":  {
-                                               "sha256":  "dc39363d01c1028a81b46b3580c54da8fe87cc7d2ca77c53d70cb2a0b4447b24",
-                                               "size":  66381
+                                               "sha256":  "849d2b2a8b93a7b789542e43560583cfbf8b3d17fd0e8bb34af5ff06162a5f81",
+                                               "size":  69271
                                            },
                   "updater.js":  {
                                      "sha256":  "0ae602b16fe2acc1281292bde07b357467047ca9e3ef60e9bf2222202c5427d6",
@@ -137,6 +143,10 @@
                                                      "sha256":  "f526500e364e452e1e99efe51875b53bfb8ea74ca20ffb9642b88fc176fb1d44",
                                                      "size":  511255
                                                  },
+                  "models/bridge_ranker_v2.json":  {
+                                                       "sha256":  "55d53b3280e68e0e89ee4e89669739b2ac7891eb0f8114378103de51756a2257",
+                                                       "size":  58437
+                                                   },
                   "models/mobile_config.json":  {
                                                     "sha256":  "bee5603d47b70c099bf9733240934df9d3b065bda0bb9da40f7a321bf011b6ec",
                                                     "size":  1170

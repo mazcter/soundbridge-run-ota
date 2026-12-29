@@ -48,6 +48,10 @@
     bridgeFadeInput: document.getElementById("spBridgeFadeInput"),
     bridgeFadeVal: document.getElementById("spBridgeFadeVal"),
     bridgeStatus: document.getElementById("spBridgeStatus"),
+    voteRow: document.getElementById("spVoteRow"),
+    voteLabel: document.getElementById("spVoteLabel"),
+    voteGoodBtn: document.getElementById("spVoteGoodBtn"),
+    voteBadBtn: document.getElementById("spVoteBadBtn"),
     queueNowBtn: document.getElementById("spQueueNowBtn"),
     nowText: document.getElementById("spNowText"),
     queueLog: document.getElementById("spQueueLog"),
@@ -89,6 +93,7 @@
   let activeMatchIdx = 0;
   let bridgeCtx = null;
   let preparedBridge = null; // { forTrackId, nextTrack, buffer, label, score, source }
+  let lastBridgeMeta = null;
   let lastBridgedForTrackId = null;
   let handoffBusy = false;
   let spVolumeAllowed = true;
@@ -661,9 +666,20 @@
           const cData = await cr.json();
           if (cData && cData.audio_url && cData.selected) {
             bridgeUrl = /^https?:\/\//i.test(cData.audio_url) ? cData.audio_url : `${base}${cData.audio_url}`;
-            label = `${cData.selected.title} (${cData.selected.bpm} BPM · ${cData.selected.camelot} · ${cData.selected.arc})`;
+            label = `${cData.selected.title} [${cData.selected.genre || "mixed"} · ${cData.selected.grade || ""}] (${cData.selected.bpm} BPM · ${cData.selected.camelot})`;
             score = cData.selected.score;
             source = "8k_song";
+            lastBridgeMeta = {
+              index_a: cData.selected.index_a_proxy,
+              index_m: cData.selected.index,
+              index_b: cData.selected.index_b_proxy,
+              title_m: cData.selected.title,
+              score: cData.selected.score,
+              grade: cData.selected.grade,
+              genre: cData.selected.genre,
+              why_good: (cData.selected.diagnostics && cData.selected.diagnostics.why_good) || [],
+              why_bad: (cData.selected.diagnostics && cData.selected.diagnostics.why_bad) || []
+            };
           }
         }
       } catch (_) {}
@@ -819,6 +835,11 @@
       if (prep.forTrackId) lastBridgedForTrackId = prep.forTrackId;
       preparedBridge = null;
       setBridgeStatus(`✓ Bridged into "${prep.nextTrack ? prep.nextTrack.title.slice(0, 24) : "next"}" · Vol restored ${safeVol}%`);
+      if (lastBridgeMeta && el.voteRow) {
+        el.voteRow.style.display = "flex";
+        if (el.voteLabel) el.voteLabel.textContent = `Rate ${lastBridgeMeta.title_m} (${lastBridgeMeta.score}% ${lastBridgeMeta.grade || ""}):`;
+        sendBridgeFeedback(100, false, null);
+      }
       return true;
     } catch (e) {
       setBridgeStatus(`Bridge handoff error: ${e.message} — restoring Spotify volume.`);
@@ -827,6 +848,26 @@
       try { if (srcNode) srcNode.stop(ctxTimeSafe(bridgeCtx) + 0.05); } catch (_) {}
       await setSpotifyVolumeSafe(safeVol);
       handoffBusy = false;
+    }
+  }
+
+  async function sendBridgeFeedback(listenPct, skipped, vote) {
+    if (!lastBridgeMeta) return;
+    const body = { ...lastBridgeMeta, listen_pct: listenPct, skipped: !!skipped, vote: vote || null };
+    try {
+      const r = await fetchWithTimeout(`${getServerBase()}/api/bridge_feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      }, 3000);
+      if (r && r.ok && vote && el.voteLabel) {
+        el.voteLabel.textContent = `✓ Saved "${vote}" feedback — feeds next retrain!`;
+      }
+    } catch (_) {
+      const q = loadJson("soundbridge_fb_queue_v1") || [];
+      q.push(body);
+      saveJson("soundbridge_fb_queue_v1", q.slice(-40));
+      if (vote && el.voteLabel) el.voteLabel.textContent = `Saved "${vote}" locally (syncs on Wi-Fi).`;
     }
   }
 
@@ -924,11 +965,16 @@
           }
           if (el.cmMetrics && sel) {
             const b = sel.breakdown || {};
+            const dg = sel.diagnostics || {};
+            const tagsTxt = Array.isArray(sel.top_tags) && sel.top_tags.length ? ` · Tags: ${sel.top_tags.map(esc).join(", ")}` : "";
+            const goodTxt = (dg.why_good || []).length ? `<br><span style="color:#6ee7b7;">✓ ${dg.why_good.map(esc).join(" · ")}</span>` : "";
+            const badTxt = (dg.why_bad || []).length ? `<br><span style="color:#fca5a5;">⚠ ${dg.why_bad.map(esc).join(" · ")}</span>` : "";
             el.cmMetrics.innerHTML =
-              `<b>8K Bridge Song #${pickIdx + 1}:</b> <b>${sel.score}% (${sel.verdict})</b> — <b>${esc(sel.title)}</b> (${sel.bpm} BPM · ${esc(sel.camelot)} · ${sel.arc})<br>` +
-              `<b>A→M Fit:</b> BPM ${b.bpm_a_fit}% · Key ${b.key_a_fit}% · Energy ${b.energy_a_fit}% | <b>M→B Fit:</b> BPM ${b.bpm_b_fit}% · Key ${b.key_b_fit}% · Energy ${b.energy_b_fit}%<br>` +
-              `<b>Arc &amp; Texture:</b> Trajectory ${b.trajectory}% · Texture ${b.texture}% · Window ${data.start_sec}s–${(data.start_sec + data.duration_sec).toFixed(1)}s<br>` +
-              `<span style="opacity:0.78;">Searched ${data.corpus_count.toLocaleString()} songs in ${data.search_ms} ms. Target arc: ${data.target_arc}.</span>`;
+              `<b>8K Bridge #${pickIdx + 1}:</b> <b>${sel.score}% (${sel.grade || sel.verdict})</b> — <b>${esc(sel.title)}</b> [${esc(sel.genre || "mixed")}${tagsTxt}] (${sel.bpm} BPM · ${esc(sel.camelot)} · ${sel.arc})<br>` +
+              `<b>A→M:</b> BPM ${b.bpm_a_fit}% · Key ${b.key_a_fit}% · E ${b.energy_a_fit}% | <b>M→B:</b> BPM ${b.bpm_b_fit}% · Key ${b.key_b_fit}% · E ${b.energy_b_fit}%<br>` +
+              `<b>Genre &amp; Arc:</b> Genre ${b.genre_fit != null ? b.genre_fit : "?"}% · Arc ${b.trajectory}% · Texture ${b.texture}% · ${data.start_sec}s–${(data.start_sec + data.duration_sec).toFixed(1)}s` +
+              goodTxt + badTxt +
+              `<br><span style="opacity:0.78;">${data.ranker_v2_enabled ? "BridgeRankerV2 NN" : "AST+DSP"} · ${data.inferred_genre_a || "?"}→${esc(sel.genre || "?")}→${data.inferred_genre_b || "?"} · ${data.corpus_count.toLocaleString()} songs in ${data.search_ms} ms.</span>`;
           }
           if (el.cmAudio) {
             el.cmAudio.src = /^https?:\/\//i.test(data.audio_url) ? data.audio_url : `${base}${data.audio_url}`;
@@ -1255,6 +1301,8 @@
     pingGpuServer();
   });
   if (el.gpuPingBtn) el.gpuPingBtn.addEventListener("click", pingGpuServer);
+  if (el.voteGoodBtn) el.voteGoodBtn.addEventListener("click", () => sendBridgeFeedback(100, false, "good"));
+  if (el.voteBadBtn) el.voteBadBtn.addEventListener("click", () => sendBridgeFeedback(30, true, "bad"));
   setTimeout(() => pingGpuServer(), 1200);
   el.queueNowBtn.addEventListener("click", () => {
     const curObj = currentPlayingId ? tracks.find((t) => t.id === currentPlayingId) || null : null;
