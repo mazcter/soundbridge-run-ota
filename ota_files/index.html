@@ -212,9 +212,9 @@
     </section>
 
     <section class="card">
-      <details>
-        <summary class="sub" style="cursor:pointer;font-weight:700;">🟢 Spotify Companion Mode (Real-Time Queue DJ)</summary>
-        <div class="sub" id="spStatus" style="margin-top:6px;">Connect Spotify Premium to dynamically queue songs from your playlists using your 20s pace/cadence avg. (Uses Spotify's own crossfade; no custom audio bridges on DRM streams.)</div>
+      <details id="spMainDetails" open>
+        <summary class="sub" style="cursor:pointer;font-weight:700;">🟢 Spotify Companion Mode (In-App Player + 8K Bridge DJ)</summary>
+        <div class="sub" id="spStatus" style="margin-top:6px;">Connect Spotify Premium to play, pause, skip &amp; auto-bridge songs right inside SoundBridge Run while Spotify runs in the background.</div>
         <div class="btn-row" style="margin-top:6px;">
           <input id="spClientIdInput" type="text" placeholder="Spotify Client ID" style="flex:1;min-width:160px;background:#0f172a;color:#f1f5f9;border:1px solid var(--border);border-radius:10px;padding:6px 9px;font-size:0.72rem;" />
           <button id="spConnectBtn" class="btn btn-sm" style="background:#1db954;color:#052e16;border:none;font-weight:800;" type="button">Connect Spotify</button>
@@ -224,17 +224,37 @@
           <select id="spPlaylistSelect" class="section-select" style="flex:1;margin-left:0;" disabled><option value="">Connect first…</option></select>
           <button id="spLoadTracksBtn" class="btn btn-sm" type="button" disabled>Load Playlist</button>
         </div>
+        <div class="btn-row" style="margin-top:6px;gap:6px;align-items:center;">
+          <select id="spDeviceSelect" class="section-select" style="flex:1;margin-left:0;" disabled><option value="">Spotify device…</option></select>
+          <button id="spRefreshDevBtn" class="btn btn-sm" type="button" disabled>↻ Dev</button>
+        </div>
+        <div class="btn-row" style="margin-top:6px;gap:6px;justify-content:center;">
+          <button id="spPrevBtn" class="btn btn-sm" type="button" disabled>⏮ Prev</button>
+          <button id="spPlayPauseBtn" class="btn btn-sm" style="background:#1db954;color:#052e16;border:none;font-weight:800;min-width:96px;" type="button" disabled>▶ Play</button>
+          <button id="spNextBtn" class="btn btn-sm" type="button" disabled>⏭ Next</button>
+          <button id="spQueueNowBtn" class="btn btn-sm" type="button" disabled>+Q Best</button>
+        </div>
+        <div class="btn-row" style="margin-top:6px;gap:6px;align-items:center;">
+          <input id="spGpuUrlInput" type="url" placeholder="http://192.168.68.103:8000" style="flex:1;min-width:150px;background:#0f172a;color:#f1f5f9;border:1px solid var(--border);border-radius:10px;padding:5px 8px;font-size:0.71rem;" />
+          <button id="spGpuSaveBtn" class="btn btn-sm" type="button">Save 8K</button>
+          <button id="spGpuPingBtn" class="btn btn-sm" type="button">Ping</button>
+        </div>
+        <div class="sub" id="spGpuStatus" style="margin-top:3px;color:#cbd5e1;">8K Server: checking…</div>
         <div class="btn-row" style="margin-top:6px;justify-content:space-between;">
           <label class="sub" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-            <input type="checkbox" id="spAutoQueueChk" checked /> Auto-queue #1 next (26s before end)
+            <input type="checkbox" id="spAutoQueueChk" checked /> Auto-queue #1 next (26s left)
           </label>
-          <button id="spQueueNowBtn" class="btn btn-sm" type="button" disabled>⏭ Queue Best Now</button>
+          <button id="spTestBridgeBtn" class="btn btn-sm" type="button" disabled>🎛 Test Handoff</button>
         </div>
-        <div class="btn-row" style="margin-top:5px;justify-content:space-between;align-items:center;">
+        <div class="btn-row" style="margin-top:4px;justify-content:space-between;align-items:center;">
           <label class="sub" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
             <input type="checkbox" id="spAutoBridgeChk" checked /> Auto-bridge (vol duck + pause/resume)
           </label>
-          <button id="spTestBridgeBtn" class="btn btn-sm" type="button" disabled>🎛 Test Handoff</button>
+        </div>
+        <div class="btn-row" style="margin-top:3px;align-items:center;">
+          <label class="sub" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="spAllowDemoFallbackChk" /> Allow 5-song demo bridge fallback if 8K offline
+          </label>
         </div>
         <div class="btn-row" style="margin-top:4px;align-items:center;gap:8px;">
           <span class="sub" style="white-space:nowrap;">Mode:</span>

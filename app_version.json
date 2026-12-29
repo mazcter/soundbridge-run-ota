@@ -1,9 +1,9 @@
 {
-    "version_code":  8,
-    "version_name":  "1.7",
-    "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.7/SoundBridgeRun.apk",
+    "version_code":  9,
+    "version_name":  "1.8",
+    "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.8/SoundBridgeRun.apk",
     "apk_size_mb":  215.8,
-    "apk_sha256":  "acb4f936ed8c311d1e9c98cecffa011814149574d39f61700eb005ffb538cb45",
-    "notes":  "8K single-song bridge finder (A-\u003eM-\u003eB, \u003c0.5s) as default Spotify auto-bridge",
-    "updated_at":  "2026-12-29 13:33:46"
+    "apk_sha256":  "435b01c91e9e277093b0fc397fef2d0b767b869af714cfc59a2ffb697fc08507",
+    "notes":  "v1.8: mixed-content fix (8K HTTP LAN works!) + in-app Spotify playback controls + no silent 5-song demo fallback",
+    "updated_at":  "2026-12-29 13:40:58"
 }

@@ -31,6 +31,16 @@
     disconnectBtn: document.getElementById("spDisconnectBtn"),
     playlistSelect: document.getElementById("spPlaylistSelect"),
     loadTracksBtn: document.getElementById("spLoadTracksBtn"),
+    deviceSelect: document.getElementById("spDeviceSelect"),
+    refreshDevBtn: document.getElementById("spRefreshDevBtn"),
+    prevBtn: document.getElementById("spPrevBtn"),
+    playPauseBtn: document.getElementById("spPlayPauseBtn"),
+    nextBtn: document.getElementById("spNextBtn"),
+    gpuUrlInput: document.getElementById("spGpuUrlInput"),
+    gpuSaveBtn: document.getElementById("spGpuSaveBtn"),
+    gpuPingBtn: document.getElementById("spGpuPingBtn"),
+    gpuStatus: document.getElementById("spGpuStatus"),
+    allowDemoFallbackChk: document.getElementById("spAllowDemoFallbackChk"),
     autoToggle: document.getElementById("spAutoQueueChk"),
     autoBridgeChk: document.getElementById("spAutoBridgeChk"),
     bridgeModeSelect: document.getElementById("spBridgeModeSelect"),
@@ -82,6 +92,8 @@
   let lastBridgedForTrackId = null;
   let handoffBusy = false;
   let spVolumeAllowed = true;
+  let spIsPlaying = false;
+  let selectedPlaylistId = null;
   const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const PREFS_KEY = "soundbridge_sp_bridge_prefs_v1";
 
@@ -253,8 +265,112 @@
     el.disconnectBtn.style.display = authed ? "inline-block" : "none";
     el.playlistSelect.disabled = !authed;
     el.loadTracksBtn.disabled = !authed;
+    if (el.deviceSelect) el.deviceSelect.disabled = !authed;
+    if (el.refreshDevBtn) el.refreshDevBtn.disabled = !authed;
+    if (el.prevBtn) el.prevBtn.disabled = !authed;
+    if (el.playPauseBtn) el.playPauseBtn.disabled = !authed;
+    if (el.nextBtn) el.nextBtn.disabled = !authed;
     el.queueNowBtn.disabled = !(authed && tracks.length);
-    if (authed) setStatus("Connected to Spotify! Pick a playlist below.");
+    if (authed) {
+      setStatus("Connected to Spotify! Pick a playlist or tap ▶ Play below.");
+      loadDevices();
+    }
+  }
+
+  async function loadDevices() {
+    if (!el.deviceSelect || !tokens) return;
+    try {
+      const data = await spFetch("/me/player/devices");
+      const devs = (data && data.devices) || [];
+      if (!devs.length) {
+        el.deviceSelect.innerHTML = `<option value="">Open Spotify app once (no active device)</option>`;
+        return;
+      }
+      el.deviceSelect.innerHTML = devs.map((d) =>
+        `<option value="${esc(d.id)}"${d.is_active ? " selected" : ""}>${d.is_active ? "● " : ""}${esc(d.name)} (${esc(d.type)})</option>`
+      ).join("");
+    } catch (_) {}
+  }
+
+  function deviceQuery() {
+    const id = el.deviceSelect && el.deviceSelect.value;
+    return id ? `?device_id=${encodeURIComponent(id)}` : "";
+  }
+
+  async function playSpotifyUri(uri = null, idx = 0) {
+    try {
+      await loadDevices();
+      const q = deviceQuery();
+      let body;
+      if (selectedPlaylistId && uri && uri.startsWith("spotify:track:")) {
+        body = JSON.stringify({ context_uri: `spotify:playlist:${selectedPlaylistId}`, offset: { uri } });
+      } else if (selectedPlaylistId) {
+        body = JSON.stringify({ context_uri: `spotify:playlist:${selectedPlaylistId}` });
+      } else if (uri) {
+        body = JSON.stringify({ uris: [uri] });
+      } else {
+        body = undefined;
+      }
+      await spFetch(`/me/player/play${q}`, {
+        method: "PUT",
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body
+      });
+      spIsPlaying = true;
+      if (el.playPauseBtn) el.playPauseBtn.textContent = "⏸ Pause";
+      if (el.queueLog) el.queueLog.textContent = `▶ Playing on Spotify${uri ? "" : " (resumed)"}!`;
+      startPolling();
+    } catch (e) {
+      if (el.queueLog) {
+        el.queueLog.textContent = `Play failed: ${e.message}. Open Spotify once in the background so Android activates the device.`;
+      }
+    }
+  }
+
+  async function toggleSpotifyPlayPause() {
+    try {
+      if (spIsPlaying) {
+        await spFetch(`/me/player/pause${deviceQuery()}`, { method: "PUT" });
+        spIsPlaying = false;
+        if (el.playPauseBtn) el.playPauseBtn.textContent = "▶ Play";
+        if (el.queueLog) el.queueLog.textContent = "⏸ Spotify paused.";
+      } else {
+        const pb = await spFetch("/me/player").catch(() => null);
+        if (pb && pb.item) {
+          await spFetch(`/me/player/play${deviceQuery()}`, { method: "PUT" });
+          spIsPlaying = true;
+          if (el.playPauseBtn) el.playPauseBtn.textContent = "⏸ Pause";
+          if (el.queueLog) el.queueLog.textContent = `▶ Resumed "${pb.item.name}".`;
+          startPolling();
+        } else {
+          const first = tracks[0];
+          await playSpotifyUri(first ? first.uri : null, 0);
+        }
+      }
+    } catch (e) {
+      if (el.queueLog) el.queueLog.textContent = `Playback error: ${e.message} (open Spotify once in background).`;
+    }
+  }
+
+  async function pingGpuServer() {
+    const base = getServerBase();
+    if (el.gpuStatus) el.gpuStatus.textContent = `Checking ${base}…`;
+    try {
+      const r = await fetchWithTimeout(`${base}/api/status`, { method: "GET" }, 3500);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const st = await r.json();
+      if (el.gpuStatus) {
+        el.gpuStatus.style.color = "#6ee7b7";
+        el.gpuStatus.textContent = `✓ 8K Server live (${st.corpus_8k_ready ? "7,999 songs indexed" : "no index"} · ${st.cuda ? st.gpu : "CPU"})`;
+      }
+      return true;
+    } catch (e) {
+      if (el.gpuStatus) {
+        el.gpuStatus.style.color = "#fca5a5";
+        el.gpuStatus.textContent = `✗ Cannot reach ${base} (${e.message}). Install v1.8 APK if mixed content is blocked, or check PC Wi-Fi IP.`;
+      }
+      return false;
+    }
   }
 
   async function loadPlaylists() {
@@ -382,11 +498,16 @@
         + `<div style="font-size:0.74rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.title)}</div>`
         + `<div style="font-size:0.66rem;opacity:0.78;">${enrTxt} ${t.bpm} BPM · ${esc(t.camelot)} · Z${t.zone} · E${ePct}%${scTxt}</div>`
         + `</div>`
+        + `<button type="button" class="btn btn-sm" data-sp-play="${esc(t.uri)}" style="padding:2px 6px;font-size:0.64rem;background:#1db954;color:#052e16;border:none;font-weight:800;" title="Play in Spotify now">▶</button>`
         + `<button type="button" class="btn btn-sm" data-cm-a="${esc(t.id)}" style="padding:2px 6px;font-size:0.64rem;" title="Set as Corpus Match Song A">A</button>`
         + `<button type="button" class="btn btn-sm" data-cm-b="${esc(t.id)}" style="padding:2px 6px;font-size:0.64rem;" title="Set as Corpus Match Song B">B</button>`
         + `<button type="button" class="btn btn-sm" data-sp-q="${esc(t.id)}" style="padding:2px 6px;font-size:0.64rem;" title="Queue in Spotify">+Q</button>`
         + `</div>`;
     }).join("");
+
+    el.plList.querySelectorAll("[data-sp-play]").forEach((btn) => {
+      btn.addEventListener("click", () => playSpotifyUri(btn.getAttribute("data-sp-play")));
+    });
 
     el.plList.querySelectorAll("[data-cm-a]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -576,14 +697,23 @@
       } catch (_) {}
     }
 
-    // 2. If away from home Wi-Fi (PC server unreachable), STILL run offline 8K match to show best FMA track
-    //    and use the closest bundled offline MP3 bridge so playback never breaks!
+    // 2. If away from home Wi-Fi (PC server unreachable), STILL run offline 8K match to show best FMA track.
+    //    NEVER silently play the 5-song demo bridges unless user explicitly checked that fallback!
+    const allowDemo = !!(el.allowDemoFallbackChk && el.allowDemoFallbackChk.checked);
     if (!bridgeUrl && window.SoundBridgeCorpusMatcher) {
       if (window.SoundBridgeCorpusMatcher.findOffline8kBridgeSongs) {
         try {
           const om = await window.SoundBridgeCorpusMatcher.findOffline8kBridgeSongs(spA, spB, 1);
           offline8kBest = om && om.matches && om.matches[0];
         } catch (_) {}
+      }
+      if (!allowDemo) {
+        setBridgeStatus(
+          offline8kBest
+            ? `✗ 8K server ${base} unreachable (best match: ${offline8kBest.title} ${offline8kBest.score}%). Tap Ping above — skipped 5-song demo so Spotify crossfades cleanly.`
+            : `✗ 8K server ${base} unreachable — tap Ping above (or install v1.8 APK).`
+        );
+        return null;
       }
       try {
         const corp = await ensureCorpusLoaded();
@@ -942,6 +1072,7 @@
   async function loadSelectedPlaylistTracks() {
     const pid = el.playlistSelect.value;
     if (!pid) return;
+    selectedPlaylistId = pid;
     setStatus("Loading full playlist (all pages)…");
     try {
       // Spotify 2026 Web API renamed /playlists/{id}/tracks -> /playlists/{id}/items (old /tracks returns 403!).
@@ -1068,6 +1199,8 @@
           return;
         }
         if (el.testBridgeBtn) el.testBridgeBtn.disabled = false;
+        spIsPlaying = !!pb.is_playing;
+        if (el.playPauseBtn) el.playPauseBtn.textContent = spIsPlaying ? "⏸ Pause" : "▶ Play";
         const remainSec = Math.max(0, Math.round((pb.item.duration_ms - pb.progress_ms) / 1000));
         const curVol = (pb.device && pb.device.volume_percent != null) ? pb.device.volume_percent : 80;
         if (el.nowText) el.nowText.textContent = `Playing: ${pb.item.name} (${remainSec}s left · vol ${curVol}%)`;
@@ -1106,6 +1239,23 @@
     syncAuthUI(); setStatus("Disconnected from Spotify.");
   });
   el.loadTracksBtn.addEventListener("click", loadSelectedPlaylistTracks);
+  if (el.refreshDevBtn) el.refreshDevBtn.addEventListener("click", loadDevices);
+  if (el.playPauseBtn) el.playPauseBtn.addEventListener("click", toggleSpotifyPlayPause);
+  if (el.prevBtn) el.prevBtn.addEventListener("click", async () => {
+    try { await spFetch(`/me/player/previous${deviceQuery()}`, { method: "POST" }); } catch (e) { if (el.queueLog) el.queueLog.textContent = `Prev failed: ${e.message}`; }
+  });
+  if (el.nextBtn) el.nextBtn.addEventListener("click", async () => {
+    try { await spFetch(`/me/player/next${deviceQuery()}`, { method: "POST" }); } catch (e) { if (el.queueLog) el.queueLog.textContent = `Next failed: ${e.message}`; }
+  });
+  if (el.gpuUrlInput) el.gpuUrlInput.value = getServerBase();
+  if (el.gpuSaveBtn) el.gpuSaveBtn.addEventListener("click", () => {
+    const val = (el.gpuUrlInput.value || "").trim().replace(/\/+$/, "");
+    if (!val) return;
+    try { localStorage.setItem("soundbridge_gpu_server_v1", val); } catch (_) {}
+    pingGpuServer();
+  });
+  if (el.gpuPingBtn) el.gpuPingBtn.addEventListener("click", pingGpuServer);
+  setTimeout(() => pingGpuServer(), 1200);
   el.queueNowBtn.addEventListener("click", () => {
     const curObj = currentPlayingId ? tracks.find((t) => t.id === currentPlayingId) || null : null;
     queueBestNext(currentPlayingId, curObj);
