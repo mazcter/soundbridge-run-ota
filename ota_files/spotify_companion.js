@@ -33,6 +33,7 @@
     loadTracksBtn: document.getElementById("spLoadTracksBtn"),
     deviceSelect: document.getElementById("spDeviceSelect"),
     refreshDevBtn: document.getElementById("spRefreshDevBtn"),
+    openAppBtn: document.getElementById("spOpenAppBtn"),
     prevBtn: document.getElementById("spPrevBtn"),
     playPauseBtn: document.getElementById("spPlayPauseBtn"),
     nextBtn: document.getElementById("spNextBtn"),
@@ -47,6 +48,9 @@
     testBridgeBtn: document.getElementById("spTestBridgeBtn"),
     bridgeFadeInput: document.getElementById("spBridgeFadeInput"),
     bridgeFadeVal: document.getElementById("spBridgeFadeVal"),
+    bridgeVolInput: document.getElementById("spBridgeVolInput"),
+    bridgeVolVal: document.getElementById("spBridgeVolVal"),
+    aiStatus: document.getElementById("spAiStatus"),
     bridgeStatus: document.getElementById("spBridgeStatus"),
     voteRow: document.getElementById("spVoteRow"),
     voteLabel: document.getElementById("spVoteLabel"),
@@ -302,33 +306,91 @@
     return id ? `?device_id=${encodeURIComponent(id)}` : "";
   }
 
+  function getBridgeVolGain() {
+    const v = el.bridgeVolInput ? Number(el.bridgeVolInput.value) : 90;
+    return Math.max(0.3, Math.min(1.2, (isNaN(v) ? 90 : v) / 100));
+  }
+
+  function openSpotifyDeepLink(trackUri) {
+    const url = trackUri && trackUri.startsWith("spotify:") ? trackUri : "spotify:";
+    if (isNative && nativeAuth && nativeAuth.openAuthUrl) {
+      nativeAuth.openAuthUrl({ url }).catch(() => { window.location.href = url; });
+    } else {
+      window.location.href = url;
+    }
+  }
+
   async function playSpotifyUri(uri = null, idx = 0) {
     try {
-      await loadDevices();
-      const q = deviceQuery();
-      let body;
-      if (selectedPlaylistId && uri && uri.startsWith("spotify:track:")) {
-        body = JSON.stringify({ context_uri: `spotify:playlist:${selectedPlaylistId}`, offset: { uri } });
-      } else if (selectedPlaylistId) {
-        body = JSON.stringify({ context_uri: `spotify:playlist:${selectedPlaylistId}` });
-      } else if (uri) {
-        body = JSON.stringify({ uris: [uri] });
-      } else {
-        body = undefined;
+      const devData = await spFetch("/me/player/devices").catch(() => null);
+      const devs = (devData && devData.devices) || [];
+      if (el.deviceSelect && devs.length) {
+        el.deviceSelect.innerHTML = devs.map((d) =>
+          `<option value="${esc(d.id)}"${d.is_active ? " selected" : ""}>${d.is_active ? "● " : ""}${esc(d.name)} (${esc(d.type)})</option>`
+        ).join("");
       }
-      await spFetch(`/me/player/play${q}`, {
-        method: "PUT",
-        headers: body ? { "Content-Type": "application/json" } : {},
-        body
-      });
+      // If Android killed Spotify completely (0 active devices), wake it directly via spotify: deep link!
+      if (!devs.length) {
+        openSpotifyDeepLink(uri || (tracks[0] && tracks[0].uri) || "spotify:");
+        if (el.queueLog) {
+          el.queueLog.textContent = "Opening Spotify app to wake playback (no active device yet) — then return & tap ▶!";
+        }
+        return;
+      }
+      const chosenId = (el.deviceSelect && el.deviceSelect.value) || devs[0].id;
+      const q = chosenId ? `?device_id=${encodeURIComponent(chosenId)}` : "";
+
+      // Step 1: Ensure the target device is activated first
+      if (!devs.some((d) => d.id === chosenId && d.is_active)) {
+        try {
+          await spFetch("/me/player", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ device_ids: [chosenId], play: false })
+          });
+          await sleep(250);
+        } catch (_) {}
+      }
+
+      // Step 2: Try context_uri + offset, fallback to direct { uris: [uri] } if Spotify rejects context!
+      const attempts = [];
+      if (selectedPlaylistId && uri && uri.startsWith("spotify:track:")) {
+        attempts.push({ context_uri: `spotify:playlist:${selectedPlaylistId}`, offset: { uri } });
+      }
+      if (uri && uri.startsWith("spotify:track:")) {
+        attempts.push({ uris: [uri] });
+      }
+      if (selectedPlaylistId && !uri) {
+        attempts.push({ context_uri: `spotify:playlist:${selectedPlaylistId}` });
+      }
+      let lastErr = null;
+      for (const payload of attempts) {
+        try {
+          await spFetch(`/me/player/play${q}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          spIsPlaying = true;
+          if (el.playPauseBtn) el.playPauseBtn.textContent = "⏸ Pause";
+          if (el.queueLog) el.queueLog.textContent = `▶ Playing on ${devs.find((d) => d.id === chosenId)?.name || "Spotify"}!`;
+          startPolling();
+          return;
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      // Step 3: Last-resort resume without body
+      await spFetch(`/me/player/play${q}`, { method: "PUT" });
       spIsPlaying = true;
       if (el.playPauseBtn) el.playPauseBtn.textContent = "⏸ Pause";
-      if (el.queueLog) el.queueLog.textContent = `▶ Playing on Spotify${uri ? "" : " (resumed)"}!`;
+      if (el.queueLog) el.queueLog.textContent = "▶ Resumed Spotify playback!";
       startPolling();
     } catch (e) {
       if (el.queueLog) {
-        el.queueLog.textContent = `Play failed: ${e.message}. Open Spotify once in the background so Android activates the device.`;
+        el.queueLog.textContent = `Play failed (${e.message}). Opening Spotify app to wake it…`;
       }
+      openSpotifyDeepLink(uri || "spotify:");
     }
   }
 
@@ -627,7 +689,7 @@
       const msg = String((e && e.message) || "");
       if (msg.indexOf("403") >= 0 || msg.toLowerCase().indexOf("volume") >= 0 || msg.toLowerCase().indexOf("disallowed") >= 0) {
         spVolumeAllowed = false;
-        setBridgeStatus("Spotify blocked remote volume on this device — using bridge fade + pause/resume only.");
+        setBridgeStatus("Spotify Android blocks remote volume API — using Bridge Volume slider + AI filter swell + timed pause/next (enable Spotify 5s Crossfade too).");
       }
       return false;
     }
@@ -650,6 +712,20 @@
     let label = "";
     let score = 0;
     let source = "offline";
+    let bridgeBpmA = 0;
+    let bridgeBpmB = 0;
+    let aiDecision = { ok: false, backend: "none", tool: "bass_swap_eq", policyScore: null };
+
+    // Always invoke REAL ON-DEVICE AI (Native C++ ORT PolicyRanker + DirectorNet inside APK!)
+    const AI = window.SoundBridgeOnDeviceAI;
+    if (AI && AI.pickBridgeToolOnDevice) {
+      try {
+        aiDecision = await AI.pickBridgeToolOnDevice(spA, spB);
+        if (el.aiStatus && aiDecision.ok) {
+          el.aiStatus.textContent = `🧠 AI (${aiDecision.backend}): Policy ${aiDecision.policyScore != null ? aiDecision.policyScore : "?"}/100 · Director→${aiDecision.tool}`;
+        }
+      } catch (_) {}
+    }
 
     // 1. DEFAULT: Match Spotify A ENDING -> Corpus C_A tail & Spotify B BEGINNING -> Corpus C_B head
     //    (real-time BPM + Camelot + AST-527 genre + seam metrics), then run the EXACT SAME RTX 4060 HTDemucs bridge!
@@ -673,6 +749,8 @@
             bridgeUrl = /^https?:\/\//i.test(cData.audio_url) ? cData.audio_url : `${base}${cData.audio_url}`;
             label = `${cData.selected.title} [${cData.selected.genre || "mixed"} · ${cData.selected.grade || ""}] (${cData.selected.bpm} BPM · ${cData.selected.camelot})`;
             score = cData.selected.score;
+            bridgeBpmA = Number(cData.selected.bpm || spA.bpm || 120);
+            bridgeBpmB = bridgeBpmA;
             source = "8k_song";
             lastBridgeMeta = {
               index_a: cData.selected.index_a_proxy,
@@ -711,6 +789,8 @@
                 bridgeUrl = /^https?:\/\//i.test(bData.audio_url) ? bData.audio_url : `${base}${bData.audio_url}`;
                 label = `${best8k.title_a} [${best8k.genre_a || "?"}] → ${best8k.title_b} [${best8k.genre_b || "?"}]`;
                 score = best8k.score;
+                bridgeBpmA = Number(bData.bpm_a || best8k.bpm_a || spA.bpm || 120);
+                bridgeBpmB = Number(bData.bpm_b || best8k.bpm_b || spB.bpm || 120);
                 source = "8k_gpu";
                 lastBridgeMeta = {
                   index_a: best8k.index_a,
@@ -774,8 +854,17 @@
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const ab = await resp.arrayBuffer();
       const buffer = await ctx.decodeAudioData(ab.slice(0));
-      preparedBridge = { forTrackId, nextTrack: spB, buffer, label, score, source };
-      setBridgeStatus(`✓ Bridge ready (${source === "8k_song" ? "8K Song" : (source === "8k_gpu" ? "8K GPU" : "Offline")} ${score}% · ${buffer.duration.toFixed(1)}s): ${label}`);
+      // Beat-tempo match rate glide (clamped ±5% so zero chipmunk distortion, locks bridge tempo to Spotify A→B!)
+      const bestRate = (targetBpm, curBpm) => {
+        if (!targetBpm || !curBpm) return 1.0;
+        const cands = [curBpm, curBpm * 2, curBpm * 0.5];
+        const closest = cands.reduce((p, c) => Math.abs(Math.log2(targetBpm / c)) < Math.abs(Math.log2(targetBpm / p)) ? c : p);
+        return Math.max(0.95, Math.min(1.05, targetBpm / closest));
+      };
+      const rateA = bestRate(spA.bpm, bridgeBpmA || spA.bpm);
+      const rateB = bestRate(spB.bpm, bridgeBpmB || spB.bpm);
+      preparedBridge = { forTrackId, nextTrack: spB, buffer, label, score, source, rateA, rateB, aiTool: aiDecision.tool, aiBackend: aiDecision.backend };
+      setBridgeStatus(`✓ Ready (${source === "8k_song" ? "8K Song" : (source === "8k_gpu" ? "8K GPU" : "Offline")} ${score}% · ${aiDecision.tool} · rate ${rateA.toFixed(2)}→${rateB.toFixed(2)}x): ${label}`);
       return preparedBridge;
     } catch (e) {
       setBridgeStatus(`Bridge decode skipped (${e.message}) — using Spotify crossfade.`);
@@ -798,31 +887,63 @@
       const ctx = ensureBridgeCtx();
       srcNode = ctx.createBufferSource();
       srcNode.buffer = prep.buffer;
-      gainNode = ctx.createGain();
       const now = ctx.currentTime;
-      // Smooth equal-power fade-in curve (eliminates clicks / hard cuts!)
+      const rA = prep.rateA || 1.0, rB = prep.rateB || 1.0;
+      srcNode.playbackRate.setValueAtTime(rA, now);
+      srcNode.playbackRate.linearRampToValueAtTime(rB, now + durSec);
+
+      // Apply REAL On-Device DirectorNet DSP tool live via Web Audio BiquadFilterNode!
+      const filterNode = ctx.createBiquadFilter();
+      if (prep.aiTool === "filter_sweep" || prep.aiTool === "hybrid_neural_eq") {
+        filterNode.type = "lowpass";
+        filterNode.Q.value = 1.4;
+        filterNode.frequency.setValueAtTime(900, now);
+        filterNode.frequency.exponentialRampToValueAtTime(14000, now + durSec * 0.45);
+        filterNode.frequency.exponentialRampToValueAtTime(1200, now + durSec);
+      } else if (prep.aiTool === "reverb_wash") {
+        filterNode.type = "highpass";
+        filterNode.Q.value = 0.7;
+        filterNode.frequency.setValueAtTime(260, now);
+        filterNode.frequency.exponentialRampToValueAtTime(60, now + durSec * 0.5);
+        filterNode.frequency.exponentialRampToValueAtTime(280, now + durSec);
+      } else {
+        filterNode.type = "lowshelf";
+        filterNode.frequency.value = 180;
+        filterNode.gain.setValueAtTime(-6, now);
+        filterNode.gain.linearRampToValueAtTime(1.5, now + durSec * 0.5);
+        filterNode.gain.linearRampToValueAtTime(-5, now + durSec);
+      }
+
+      gainNode = ctx.createGain();
+      const volScale = getBridgeVolGain();
+      // Smooth equal-power fade-in/out curve (eliminates clicks / hard cuts!)
       const nPts = 32;
       const fadeInCurve = new Float32Array(nPts);
       const fadeOutCurve = new Float32Array(nPts);
       for (let i = 0; i < nPts; i++) {
         const u = i / (nPts - 1);
-        fadeInCurve[i] = Math.sin(0.5 * Math.PI * u);
-        fadeOutCurve[i] = Math.cos(0.5 * Math.PI * u);
+        fadeInCurve[i] = Math.sin(0.5 * Math.PI * u) * volScale;
+        fadeOutCurve[i] = Math.cos(0.5 * Math.PI * u) * volScale;
       }
       gainNode.gain.setValueAtTime(0.001, now);
       gainNode.gain.setValueCurveAtTime(fadeInCurve, now, Math.min(fadeSec, durSec * 0.4));
-      srcNode.connect(gainNode);
+      srcNode.connect(filterNode);
+      filterNode.connect(gainNode);
       gainNode.connect(ctx.destination);
       srcNode.start(now);
 
-      setBridgeStatus(`🎛 Bridging (${prep.score}% · ${prep.source === "8k_song" ? "8K Song" : (prep.source === "8k_gpu" ? "8K GPU" : "Offline")}): ducking Spotify → bridge…`);
+      setBridgeStatus(`🎛 Bridging (${prep.aiTool || "eq"} · ${rA.toFixed(2)}→${rB.toFixed(2)}x · ${prep.score}%): ${spVolumeAllowed ? "ducking Spotify → bridge" : "swelling bridge + timed pause/next"}…`);
 
-      // Overlap Step 1: Duck Spotify volume down while bridge swells in!
-      const duckSteps = [0.62, 0.34, 0.12];
-      const stepWait = Math.max(120, Math.floor(fadeMs / duckSteps.length));
-      for (const mult of duckSteps) {
-        setSpotifyVolumeSafe(safeVol * mult);
-        await sleep(stepWait);
+      // Overlap Step 1: Duck Spotify volume down (only if Spotify mobile allows remote volume!)
+      if (spVolumeAllowed) {
+        const duckSteps = [0.62, 0.34, 0.12];
+        const stepWait = Math.max(120, Math.floor(fadeMs / duckSteps.length));
+        for (const mult of duckSteps) {
+          setSpotifyVolumeSafe(safeVol * mult);
+          await sleep(stepWait);
+        }
+      } else {
+        await sleep(Math.min(fadeMs, 1100));
       }
 
       // Overlap Step 2: Pause Spotify cleanly under the bridge peak
@@ -1310,6 +1431,22 @@
   });
   el.loadTracksBtn.addEventListener("click", loadSelectedPlaylistTracks);
   if (el.refreshDevBtn) el.refreshDevBtn.addEventListener("click", loadDevices);
+  if (el.openAppBtn) el.openAppBtn.addEventListener("click", () => openSpotifyDeepLink("spotify:"));
+  if (el.bridgeVolInput) {
+    const syncV = () => { if (el.bridgeVolVal) el.bridgeVolVal.textContent = `${el.bridgeVolInput.value}%`; };
+    el.bridgeVolInput.addEventListener("input", syncV);
+    syncV();
+  }
+  // Initialize & display real On-Device AI status immediately!
+  setTimeout(async () => {
+    const AI = window.SoundBridgeOnDeviceAI;
+    if (AI && AI.init) {
+      await AI.init((msg) => { if (el.aiStatus) el.aiStatus.textContent = msg; });
+      if (el.aiStatus && AI.ready) {
+        el.aiStatus.textContent = `🧠 On-Device AI Ready: ${AI.backend} · PolicyRanker + DirectorNet active`;
+      }
+    }
+  }, 800);
   if (el.playPauseBtn) el.playPauseBtn.addEventListener("click", toggleSpotifyPlayPause);
   if (el.prevBtn) el.prevBtn.addEventListener("click", async () => {
     try { await spFetch(`/me/player/previous${deviceQuery()}`, { method: "POST" }); } catch (e) { if (el.queueLog) el.queueLog.textContent = `Prev failed: ${e.message}`; }

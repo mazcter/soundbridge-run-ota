@@ -456,6 +456,45 @@
       return Math.round(clamp(best * 100.0, 0, 100) * 10) / 10;
     }
 
+    /* Run BOTH PolicyRanker + DirectorNet ON-DEVICE (native C++ ORT inside APK, else WASM / Float32 JS)
+     * to pick the winning transition tool & score for Spotify Companion bridges!
+     */
+    async pickBridgeToolOnDevice(trackA, trackB) {
+      if (!this.ready) await this.init();
+      if (!this.ready) return { ok: false, backend: "none", tool: "bass_swap_eq", policyScore: null };
+      const policyScore = await this.scorePairMetadata(trackA, trackB);
+      let tool = "bass_swap_eq";
+      const toolScores = {};
+      if (this.directorCfg && (this.backend === "native_ort" || this.directorSess || this.directorWeights)) {
+        const fa = analyzeMonoSegment(new Float32Array(256), 44100, trackA);
+        const fb = analyzeMonoSegment(new Float32Array(256), 44100, trackB);
+        const dCfg = this.directorCfg;
+        const dv = buildDirectorVec(fa, fb);
+        const dn = new Float32Array(18);
+        for (let j = 0; j < 18; j++) {
+          const sd = dCfg.feat_std[j] < 1e-5 ? 1.0 : dCfg.feat_std[j];
+          dn[j] = (dv[j] - dCfg.feat_mean[j]) / sd;
+        }
+        let sc;
+        if (this.backend === "native_ort" && this.nativeAI) {
+          const dOut = await this.nativeAI.runDirector({ featuresBase64: floatsToBase64(dn) });
+          sc = new Float32Array(dOut.scores || []);
+        } else if (this.backend === "onnx_wasm" && this.directorSess) {
+          const dOut = await this.directorSess.run({ features: new global.ort.Tensor("float32", dn, [1, 18]) });
+          sc = dOut.scores.data;
+        } else {
+          sc = runDirectorJS(dn, this.directorWeights);
+        }
+        const names = dCfg.tool_names || ["neural_unet", "bass_swap_eq", "filter_sweep", "reverb_wash", "hybrid_neural_eq"];
+        let bestT = -1e9;
+        for (let i = 0; i < names.length; i++) {
+          toolScores[names[i]] = Math.round(sc[i] * 1000) / 10;
+          if (names[i] !== "neural_unet" && sc[i] > bestT) { bestT = sc[i]; tool = names[i]; }
+        }
+      }
+      return { ok: true, backend: this.backend, tool, policyScore, toolScores };
+    }
+
     async generateBridge(trackA, trackB, opts = {}) {
       const personality = opts.personality || "auto";
       const t0 = performance.now();

@@ -4,6 +4,6 @@
     "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.8/SoundBridgeRun.apk",
     "apk_size_mb":  215.8,
     "apk_sha256":  "435b01c91e9e277093b0fc397fef2d0b767b869af714cfc59a2ffb697fc08507",
-    "notes":  "Default 2-song corpus match (A_end-\u003eC_A tail, C_B head-\u003eB_start) + AST genre hints + HTDemucs bridge at 38s lead",
-    "updated_at":  "2026-12-29 14:05:30"
+    "notes":  "Tight BPM lock + ±5% bridge rate glide + Spotify wake-up playback + Bridge Volume slider + On-Device DirectorNet AI",
+    "updated_at":  "2026-12-29 14:10:14"
 }
