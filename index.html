@@ -237,10 +237,17 @@
           <button id="spTestBridgeBtn" class="btn btn-sm" type="button" disabled>🎛 Test Handoff</button>
         </div>
         <div class="btn-row" style="margin-top:4px;align-items:center;gap:8px;">
+          <span class="sub" style="white-space:nowrap;">Mode:</span>
+          <select id="spBridgeModeSelect" class="section-select" style="flex:1;margin-left:0;">
+            <option value="song_8k" selected>8K Bridge Song (A→M→B, fast &lt;0.5s)</option>
+            <option value="pair_htdemucs_8k">8K Paired HTDemucs GPU (~15s)</option>
+          </select>
+        </div>
+        <div class="btn-row" style="margin-top:4px;align-items:center;gap:8px;">
           <span class="sub" style="white-space:nowrap;">Overlap fade: <b id="spBridgeFadeVal">1.8s</b></span>
           <input id="spBridgeFadeInput" type="range" min="0.6" max="3.2" step="0.2" value="1.8" style="flex:1;" />
         </div>
-        <div class="sub" id="spBridgeStatus" style="margin-top:4px;color:#93c5fd;">Auto-bridge ON (default): preloads 8K GPU bridge on Wi-Fi or local offline bridge anywhere. Note: Spotify REST has ~200–500 ms jitter.</div>
+        <div class="sub" id="spBridgeStatus" style="margin-top:4px;color:#93c5fd;">Auto-bridge ON: searches all 7,999 songs for the best bridge track M (A→M→B) &amp; ducks/pauses Spotify smoothly.</div>
         <div class="sub" id="spNowText" style="margin-top:5px;">Spotify playback: idle</div>
         <div class="sub" id="spQueueLog" style="margin-top:3px;color:#6ee7b7;"></div>
 
@@ -262,7 +269,7 @@
             <select id="cmSongBSelect" class="section-select" style="flex:1;margin-left:0;" disabled><option value="">Song B…</option></select>
           </div>
           <div class="btn-row" style="margin-top:6px;">
-            <button id="cmSearch8kBtn" class="btn btn-sm" style="background:#0ea5e9;color:#082f49;border:none;font-weight:800;" type="button" disabled>⚡ Search 8K + Build GPU Bridge</button>
+            <button id="cmSearch8kBtn" class="btn btn-sm" style="background:#0ea5e9;color:#082f49;border:none;font-weight:800;" type="button" disabled>⚡ Find 8K Bridge Song (A→M→B)</button>
             <button id="cmRunBtn" class="btn btn-sm" type="button" disabled>Offline 5-Song</button>
             <button id="cmPlayBtn" class="btn btn-sm" type="button" disabled>▶ Preview</button>
           </div>

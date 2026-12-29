@@ -485,11 +485,70 @@
     };
   }
 
+  async function findOffline8kBridgeSongs(spA, spB, topK = 5) {
+    const t0 = performance.now();
+    const idx = await loadOffline8kIndex();
+    const f = idx.feats, n = idx.count, D = 21;
+    const pA = parseCamelot(spA.camelot) || { n: 0, l: "A" };
+    const pB = parseCamelot(spB.camelot) || { n: 0, l: "A" };
+    const eA = feat(spA, "energy", 0.65), eB = feat(spB, "energy", 0.65);
+    const dDbTarget = (feat(spB, "loudness", -22 + 16 * eB) - feat(spA, "loudness", -22 + 16 * eA));
+    const avgD = 0.5 * (feat(spA, "danceability", 0.65) + feat(spB, "danceability", 0.65));
+    const avgAc = 0.5 * (feat(spA, "acousticness", 0.25) + feat(spB, "acousticness", 0.25));
+    const avgV = 0.5 * (feat(spA, "valence", 0.50) + feat(spB, "valence", 0.50));
+
+    function cFit(cp, i) {
+      if (cp.n === 0) return 0.65;
+      const cn = idx.tracks[i][2], cl = idx.tracks[i][3] === 1 ? "B" : "A";
+      const d = Math.min((cn - cp.n + 12) % 12, (cp.n - cn + 12) % 12);
+      if (d === 0 && cl === cp.l) return 1.0;
+      if (d === 0) return 0.90;
+      if (d === 1 && cl === cp.l) return 0.88;
+      if (d === 1) return 0.72;
+      if (d === 2 && cl === cp.l) return 0.68;
+      return 0.35;
+    }
+
+    const scored = new Float32Array(n);
+    const ord = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const o = i * D;
+      const tA = tempoFit(spA.bpm, f[o]), tB = tempoFit(spB.bpm, f[o]);
+      const kA = cFit(pA, i), kB = cFit(pB, i);
+      const eH = clamp((f[o + 10] + 28) / 22, 0, 1), eT = clamp((f[o + 15] + 28) / 22, 0, 1);
+      const eFA = clamp(1 - Math.abs(eH - eA) / 0.50, 0, 1), eFB = clamp(1 - Math.abs(eT - eB) / 0.50, 0, 1);
+      const tex = 0.40 * clamp(1 - Math.abs(f[o + 5] - avgD) / 0.55, 0, 1)
+        + 0.35 * clamp(1 - Math.abs(f[o + 6] - avgAc) / 0.65, 0, 1)
+        + 0.25 * clamp(1 - Math.abs(f[o + 7] - avgV) / 0.60, 0, 1);
+      const mDDb = f[o + 15] - f[o + 10];
+      const traj = (Math.abs(dDbTarget) < 1.2 || mDDb * dDbTarget >= -0.5)
+        ? clamp(1 - Math.abs(mDDb - dDbTarget) / 9, 0, 1)
+        : clamp(0.45 - Math.abs(mDDb - dDbTarget) / 16, 0, 0.45);
+      const alive = clamp((Math.min(f[o + 10], f[o + 15]) + 32) / 14, 0.15, 1.0);
+      scored[i] = (0.16 * tA + 0.16 * tB + 0.15 * kA + 0.15 * kB + 0.10 * eFA + 0.10 * eFB + 0.10 * tex + 0.08 * traj) * (0.72 + 0.28 * alive);
+      ord[i] = i;
+    }
+    ord.sort((a, b) => scored[b] - scored[a]);
+    const matches = ord.slice(0, Math.max(1, topK)).map((i) => {
+      const o = i * D, tr = idx.tracks[i], sc = Math.round(scored[i] * 1000) / 10;
+      const dDb = Math.round((f[o + 15] - f[o + 10]) * 10) / 10;
+      return {
+        index: i, title: tr[0], bpm: tr[1], camelot: camLabel(tr[2], tr[3]),
+        duration_sec: tr[4], path: tr[5], energy: Math.round(f[o + 2] * 100) / 100,
+        arc: dDb > 1.5 ? "build-up" : (dDb < -1.5 ? "cooldown" : "steady-groove"),
+        d_db: dDb, score: sc,
+        verdict: sc >= 82 ? "Strong" : (sc >= 70 ? "Good" : (sc >= 58 ? "Partial" : "Weak"))
+      };
+    });
+    return { ok: true, offline: true, corpus_count: n, search_ms: Math.round((performance.now() - t0) * 10) / 10, matches };
+  }
+
   global.SoundBridgeCorpusMatcher = {
     camelotFit,
     tempoFit,
     matchPairToCorpus,
     searchOffline8kPairs,
+    findOffline8kBridgeSongs,
     analyzeMatchedCorpusBridge,
     drawTimeSeriesCanvas
   };

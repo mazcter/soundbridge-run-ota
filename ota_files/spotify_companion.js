@@ -33,6 +33,7 @@
     loadTracksBtn: document.getElementById("spLoadTracksBtn"),
     autoToggle: document.getElementById("spAutoQueueChk"),
     autoBridgeChk: document.getElementById("spAutoBridgeChk"),
+    bridgeModeSelect: document.getElementById("spBridgeModeSelect"),
     testBridgeBtn: document.getElementById("spTestBridgeBtn"),
     bridgeFadeInput: document.getElementById("spBridgeFadeInput"),
     bridgeFadeVal: document.getElementById("spBridgeFadeVal"),
@@ -524,46 +525,76 @@
     let score = 0;
     let source = "offline";
 
-    // 1. Try 8K RTX 4060 GPU server first (fast timeout so we never lag mid-run!)
+    // 1. Default: search ALL 7,999 songs for the best REAL bridge track M (A -> M -> B) — <0.8s total!
+    const mode = (el.bridgeModeSelect && el.bridgeModeSelect.value) || "song_8k";
     const base = getServerBase();
-    try {
-      const sr = await fetchWithTimeout(`${base}/api/corpus_search_8k`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ song_a: spA, song_b: spB, top_k: 1 })
-      }, 2800);
-      if (sr && sr.ok) {
-        const sData = await sr.json();
-        const best8k = sData && sData.matches && sData.matches[0];
-        if (best8k && best8k.path_a && best8k.path_b) {
-          const br = await fetchWithTimeout(`${base}/api/corpus_bridge_8k`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ path_a: best8k.path_a, path_b: best8k.path_b })
-          }, 18000);
-          if (br && br.ok) {
-            const bData = await br.json();
-            if (bData && bData.audio_url) {
-              bridgeUrl = /^https?:\/\//i.test(bData.audio_url) ? bData.audio_url : `${base}${bData.audio_url}`;
-              label = `${best8k.title_a}→${best8k.title_b}`;
-              score = best8k.score;
-              source = "8k_gpu";
+    let offline8kBest = null;
+    if (mode === "song_8k") {
+      try {
+        const cr = await fetchWithTimeout(`${base}/api/corpus_bridge_song_8k`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ song_a: spA, song_b: spB, dur_sec: 8.0, top_k: 5, pick_index: 0 })
+        }, 6500);
+        if (cr && cr.ok) {
+          const cData = await cr.json();
+          if (cData && cData.audio_url && cData.selected) {
+            bridgeUrl = /^https?:\/\//i.test(cData.audio_url) ? cData.audio_url : `${base}${cData.audio_url}`;
+            label = `${cData.selected.title} (${cData.selected.bpm} BPM · ${cData.selected.camelot} · ${cData.selected.arc})`;
+            score = cData.selected.score;
+            source = "8k_song";
+          }
+        }
+      } catch (_) {}
+    } else {
+      try {
+        const sr = await fetchWithTimeout(`${base}/api/corpus_search_8k`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ song_a: spA, song_b: spB, top_k: 1 })
+        }, 3500);
+        if (sr && sr.ok) {
+          const sData = await sr.json();
+          const best8k = sData && sData.matches && sData.matches[0];
+          if (best8k && best8k.path_a && best8k.path_b) {
+            const br = await fetchWithTimeout(`${base}/api/corpus_bridge_8k`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ path_a: best8k.path_a, path_b: best8k.path_b })
+            }, 22000);
+            if (br && br.ok) {
+              const bData = await br.json();
+              if (bData && bData.audio_url) {
+                bridgeUrl = /^https?:\/\//i.test(bData.audio_url) ? bData.audio_url : `${base}${bData.audio_url}`;
+                label = `${best8k.title_a}→${best8k.title_b}`;
+                score = best8k.score;
+                source = "8k_gpu";
+              }
             }
           }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
 
-    // 2. Instant zero-latency fallback: best matched bundled offline bridge MP3!
+    // 2. If away from home Wi-Fi (PC server unreachable), STILL run offline 8K match to show best FMA track
+    //    and use the closest bundled offline MP3 bridge so playback never breaks!
     if (!bridgeUrl && window.SoundBridgeCorpusMatcher) {
+      if (window.SoundBridgeCorpusMatcher.findOffline8kBridgeSongs) {
+        try {
+          const om = await window.SoundBridgeCorpusMatcher.findOffline8kBridgeSongs(spA, spB, 1);
+          offline8kBest = om && om.matches && om.matches[0];
+        } catch (_) {}
+      }
       try {
         const corp = await ensureCorpusLoaded();
         const matches = window.SoundBridgeCorpusMatcher.matchPairToCorpus(spA, spB, corp.tracks, corp.bridges);
         const top = matches && matches[0];
         if (top && top.bridge && top.bridge.audio_url) {
           bridgeUrl = top.bridge.audio_url;
-          label = `${top.ca.title.slice(0, 14)}→${top.cb.title.slice(0, 14)}`;
-          score = top.score;
+          label = offline8kBest
+            ? `PC offline (8K #1: ${offline8kBest.title} ${offline8kBest.score}%) · playing ${top.ca.title.slice(0, 10)}→${top.cb.title.slice(0, 10)}`
+            : `${top.ca.title.slice(0, 14)}→${top.cb.title.slice(0, 14)}`;
+          score = offline8kBest ? offline8kBest.score : top.score;
           source = "offline_5";
         }
       } catch (_) {}
@@ -581,7 +612,7 @@
       const ab = await resp.arrayBuffer();
       const buffer = await ctx.decodeAudioData(ab.slice(0));
       preparedBridge = { forTrackId, nextTrack: spB, buffer, label, score, source };
-      setBridgeStatus(`✓ Bridge ready (${source === "8k_gpu" ? "8K GPU" : "Offline"} ${score}% · ${buffer.duration.toFixed(1)}s): ${label}`);
+      setBridgeStatus(`✓ Bridge ready (${source === "8k_song" ? "8K Song" : (source === "8k_gpu" ? "8K GPU" : "Offline")} ${score}% · ${buffer.duration.toFixed(1)}s): ${label}`);
       return preparedBridge;
     } catch (e) {
       setBridgeStatus(`Bridge decode skipped (${e.message}) — using Spotify crossfade.`);
@@ -621,7 +652,7 @@
       gainNode.connect(ctx.destination);
       srcNode.start(now);
 
-      setBridgeStatus(`🎛 Bridging (${prep.score}% · ${prep.source === "8k_gpu" ? "8K GPU" : "Offline"}): ducking Spotify → bridge…`);
+      setBridgeStatus(`🎛 Bridging (${prep.score}% · ${prep.source === "8k_song" ? "8K Song" : (prep.source === "8k_gpu" ? "8K GPU" : "Offline")}): ducking Spotify → bridge…`);
 
       // Overlap Step 1: Duck Spotify volume down while bridge swells in!
       const duckSteps = [0.62, 0.34, 0.12];
@@ -727,9 +758,81 @@
       if (el.cmStatus) el.cmStatus.textContent = "Pick two different Spotify songs (A and B).";
       return;
     }
+    const mode = (el.bridgeModeSelect && el.bridgeModeSelect.value) || "song_8k";
     const base = getServerBase();
-    if (el.cmStatus) el.cmStatus.textContent = `Searching all 8,002 songs on ${base}…`;
     if (el.cmSearch8kBtn) el.cmSearch8kBtn.disabled = true;
+
+    if (mode === "song_8k") {
+      if (el.cmStatus) el.cmStatus.textContent = `Finding best single 8K bridge song M (A→M→B) on ${base}…`;
+      try {
+        const pickClip = async (pickIdx) => {
+          const r = await fetchWithTimeout(`${base}/api/corpus_bridge_song_8k`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ song_a: spA, song_b: spB, dur_sec: 8.0, top_k: 5, pick_index: pickIdx })
+          }, 8000);
+          const data = await r.json();
+          if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+          const sel = data.selected;
+          if (el.cmMatchesList) {
+            el.cmMatchesList.innerHTML = (data.matches || []).map((m, i) =>
+              `<div class="q-item" data-c8s-pick="${i}" style="cursor:pointer;padding:6px 8px;display:flex;justify-content:space-between;align-items:center;${i === pickIdx ? "border-color:#0ea5e9;background:rgba(14,165,233,0.12);" : ""}">`
+              + `<div style="min-width:0;flex:1;">`
+              + `<div style="font-size:0.73rem;font-weight:700;">#${i + 1} ${esc(m.title)} (${m.arc})</div>`
+              + `<div style="font-size:0.65rem;opacity:0.78;">${m.bpm} BPM · ${esc(m.camelot)} · Δ${m.d_db >= 0 ? "+" : ""}${m.d_db} dB · A:${m.breakdown.bpm_a_fit}% B:${m.breakdown.bpm_b_fit}%</div>`
+              + `</div>`
+              + `<span style="font-size:0.72rem;font-weight:800;color:${m.verdict === "Strong" ? "#34d399" : (m.verdict === "Good" ? "#6ee7b7" : (m.verdict === "Partial" ? "#fbbf24" : "#f87171"))};">${m.score}%</span>`
+              + `</div>`
+            ).join("");
+            el.cmMatchesList.querySelectorAll("[data-c8s-pick]").forEach((row) => {
+              row.addEventListener("click", () => pickClip(Number(row.getAttribute("data-c8s-pick"))));
+            });
+          }
+          if (data.timeseries && el.cmCanvas && window.SoundBridgeCorpusMatcher) {
+            el.cmCanvas.style.display = "block";
+            window.SoundBridgeCorpusMatcher.drawTimeSeriesCanvas(el.cmCanvas, data.timeseries, data.timeseries, data.timeseries);
+          }
+          if (el.cmMetrics && sel) {
+            const b = sel.breakdown || {};
+            el.cmMetrics.innerHTML =
+              `<b>8K Bridge Song #${pickIdx + 1}:</b> <b>${sel.score}% (${sel.verdict})</b> — <b>${esc(sel.title)}</b> (${sel.bpm} BPM · ${esc(sel.camelot)} · ${sel.arc})<br>` +
+              `<b>A→M Fit:</b> BPM ${b.bpm_a_fit}% · Key ${b.key_a_fit}% · Energy ${b.energy_a_fit}% | <b>M→B Fit:</b> BPM ${b.bpm_b_fit}% · Key ${b.key_b_fit}% · Energy ${b.energy_b_fit}%<br>` +
+              `<b>Arc &amp; Texture:</b> Trajectory ${b.trajectory}% · Texture ${b.texture}% · Window ${data.start_sec}s–${(data.start_sec + data.duration_sec).toFixed(1)}s<br>` +
+              `<span style="opacity:0.78;">Searched ${data.corpus_count.toLocaleString()} songs in ${data.search_ms} ms. Target arc: ${data.target_arc}.</span>`;
+          }
+          if (el.cmAudio) {
+            el.cmAudio.src = /^https?:\/\//i.test(data.audio_url) ? data.audio_url : `${base}${data.audio_url}`;
+            el.cmAudio.style.display = "block";
+          }
+          if (el.cmPlayBtn) el.cmPlayBtn.disabled = false;
+          if (el.cmStatus) el.cmStatus.textContent = `✓ Real 8K bridge song ready (${data.duration_sec}s from ${sel.title}) · Tap ▶ Preview!`;
+        };
+        await pickClip(0);
+        return;
+      } catch (e) {
+        if (window.SoundBridgeCorpusMatcher && window.SoundBridgeCorpusMatcher.findOffline8kBridgeSongs) {
+          try {
+            const om = await window.SoundBridgeCorpusMatcher.findOffline8kBridgeSongs(spA, spB, 5);
+            if (el.cmMatchesList) {
+              el.cmMatchesList.innerHTML = (om.matches || []).map((m, i) =>
+                `<div class="q-item" style="padding:6px 8px;display:flex;justify-content:space-between;align-items:center;">`
+                + `<div style="min-width:0;flex:1;"><div style="font-size:0.73rem;font-weight:700;">#${i + 1} ${esc(m.title)} (${m.arc})</div>`
+                + `<div style="font-size:0.65rem;opacity:0.78;">${m.bpm} BPM · ${esc(m.camelot)} · Δ${m.d_db >= 0 ? "+" : ""}${m.d_db} dB</div></div>`
+                + `<span style="font-size:0.72rem;font-weight:800;color:#6ee7b7;">${m.score}%</span></div>`
+              ).join("");
+            }
+            if (el.cmStatus) el.cmStatus.textContent = `✓ Offline 8K search (${om.search_ms} ms) — connect to PC Wi-Fi to hear FMA clip.`;
+            return;
+          } catch (_) {}
+        }
+        if (el.cmStatus) el.cmStatus.textContent = `8K bridge search failed: ${e.message}`;
+        return;
+      } finally {
+        if (el.cmSearch8kBtn) el.cmSearch8kBtn.disabled = tracks.length < 2;
+      }
+    }
+
+    if (el.cmStatus) el.cmStatus.textContent = `Searching all 8,002 songs on ${base}…`;
     try {
       const r = await fetch(`${base}/api/corpus_search_8k`, {
         method: "POST",
