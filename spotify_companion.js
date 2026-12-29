@@ -99,6 +99,8 @@
   let preparedBridge = null; // { forTrackId, nextTrack, buffer, label, score, source }
   let lastBridgeMeta = null;
   let lastBridgedForTrackId = null;
+  let preparingForTrackId = null;
+  let pollInFlight = false;
   let handoffBusy = false;
   let spVolumeAllowed = true;
   let spIsPlaying = false;
@@ -707,7 +709,11 @@
 
   async function prepareBridgeForPair(forTrackId, spA, spB) {
     if (!spA || !spB || spA.id === spB.id) return null;
-    setBridgeStatus(`Preloading bridge for ${spA.title.slice(0, 18)} → ${spB.title.slice(0, 18)}…`);
+    if (preparingForTrackId === forTrackId) return null;
+    if (preparedBridge && preparedBridge.forTrackId === forTrackId) return preparedBridge;
+    preparingForTrackId = forTrackId;
+    try {
+      setBridgeStatus(`⏳ Preloading bridge for ${spA.title.slice(0, 18)} → ${spB.title.slice(0, 18)}…`);
     let bridgeUrl = null;
     let label = "";
     let score = 0;
@@ -870,11 +876,16 @@
       setBridgeStatus(`Bridge decode skipped (${e.message}) — using Spotify crossfade.`);
       return null;
     }
+    } finally {
+      if (preparingForTrackId === forTrackId) preparingForTrackId = null;
+    }
   }
 
-  async function executeBridgeHandoff(prep, origVol) {
+  async function executeBridgeHandoff(prep, origVol, isManualTest = false) {
     if (!prep || !prep.buffer || handoffBusy) return false;
     handoffBusy = true;
+    // Lock immediately so NO polling tick can ever double-fire on this track!
+    if (prep.forTrackId) lastBridgedForTrackId = prep.forTrackId;
     const safeVol = (origVol != null && origVol >= 15) ? Math.min(100, Math.round(origVol)) : 80;
     const fadeSec = getBridgeFadeSec();
     const fadeMs = Math.round(fadeSec * 1000);
@@ -882,8 +893,19 @@
     const durMs = Math.round(durSec * 1000);
     let srcNode = null;
     let gainNode = null;
+    let pausedTrackId = null;
 
     try {
+      // Safety gate before starting: confirm Spotify is STILL playing Song A (never cut Song B!)
+      if (!isManualTest) {
+        const checkA = await spFetch("/me/player").catch(() => null);
+        if (!checkA || !checkA.item || !checkA.is_playing || checkA.item.id !== prep.forTrackId) {
+          setBridgeStatus("Track already moved on — skipped bridge so next song plays cleanly.");
+          preparedBridge = null;
+          return false;
+        }
+      }
+
       const ctx = ensureBridgeCtx();
       srcNode = ctx.createBufferSource();
       srcNode.buffer = prep.buffer;
@@ -916,7 +938,6 @@
 
       gainNode = ctx.createGain();
       const volScale = getBridgeVolGain();
-      // Smooth equal-power fade-in/out curve (eliminates clicks / hard cuts!)
       const nPts = 32;
       const fadeInCurve = new Float32Array(nPts);
       const fadeOutCurve = new Float32Array(nPts);
@@ -926,53 +947,70 @@
         fadeOutCurve[i] = Math.cos(0.5 * Math.PI * u) * volScale;
       }
       gainNode.gain.setValueAtTime(0.001, now);
-      gainNode.gain.setValueCurveAtTime(fadeInCurve, now, Math.min(fadeSec, durSec * 0.4));
+      gainNode.gain.setValueCurveAtTime(fadeInCurve, now, Math.min(fadeSec, durSec * 0.35));
       srcNode.connect(filterNode);
       filterNode.connect(gainNode);
       gainNode.connect(ctx.destination);
       srcNode.start(now);
 
-      setBridgeStatus(`🎛 Bridging (${prep.aiTool || "eq"} · ${rA.toFixed(2)}→${rB.toFixed(2)}x · ${prep.score}%): ${spVolumeAllowed ? "ducking Spotify → bridge" : "swelling bridge + timed pause/next"}…`);
+      setBridgeStatus(`🎛 Bridging (${prep.aiTool || "eq"} · ${rA.toFixed(2)}→${rB.toFixed(2)}x · ${prep.score}%)…`);
 
-      // Overlap Step 1: Duck Spotify volume down (only if Spotify mobile allows remote volume!)
+      // Overlap Step 1: Let bridge swell IN for ~0.8–1.2s while ducking Spotify (only if allowed!)
       if (spVolumeAllowed) {
         const duckSteps = [0.62, 0.34, 0.12];
-        const stepWait = Math.max(120, Math.floor(fadeMs / duckSteps.length));
+        const stepWait = Math.max(120, Math.floor(Math.min(fadeMs, 1200) / duckSteps.length));
         for (const mult of duckSteps) {
           setSpotifyVolumeSafe(safeVol * mult);
           await sleep(stepWait);
         }
       } else {
-        await sleep(Math.min(fadeMs, 1100));
+        await sleep(Math.min(fadeMs, 950));
       }
 
-      // Overlap Step 2: Pause Spotify cleanly under the bridge peak
-      try { await spFetch("/me/player/pause", { method: "PUT" }); } catch (_) {}
+      // Overlap Step 2: Re-verify Spotify is STILL on Song A before pausing (ZERO random Song B pauses!)
+      const prePause = await spFetch("/me/player").catch(() => null);
+      if (prePause && prePause.item && prePause.item.id === prep.forTrackId && prePause.is_playing) {
+        try {
+          await spFetch(`/me/player/pause${deviceQuery()}`, { method: "PUT" });
+          pausedTrackId = prep.forTrackId;
+        } catch (_) {}
+      }
 
       // Wait through core transition until fade-out overlap window
-      const midWait = Math.max(500, durMs - fadeMs * 2 - 250);
+      const midWait = Math.max(800, durMs - Math.min(fadeMs, 1800) - 1400);
       await sleep(midWait);
 
-      // Overlap Step 3: Start NEXT queued Spotify track at ducked volume while bridge fades out!
-      setBridgeStatus(`🎛 Resuming "${prep.nextTrack ? prep.nextTrack.title.slice(0, 22) : "next track"}" seamlessly…`);
-      try { await spFetch("/me/player/next", { method: "POST" }); } catch (_) {}
+      // Overlap Step 3: Advance to Song B safely — NEVER double-skip if Spotify already moved!
+      setBridgeStatus(`🎛 Resuming "${prep.nextTrack ? prep.nextTrack.title.slice(0, 22) : "next track"}"…`);
+      const preNext = await spFetch("/me/player").catch(() => null);
+      if (preNext && preNext.item && preNext.item.id === prep.forTrackId) {
+        await spFetch(`/me/player/next${deviceQuery()}`, { method: "POST" }).catch(() => {});
+      } else if (preNext && !preNext.is_playing) {
+        await spFetch(`/me/player/play${deviceQuery()}`, { method: "PUT" }).catch(() => {});
+      } else if (!preNext && pausedTrackId) {
+        await spFetch(`/me/player/next${deviceQuery()}`, { method: "POST" }).catch(() => {});
+      }
+
       const outStart = ctx.currentTime;
-      const outDur = Math.min(fadeSec, 2.2);
+      const outDur = Math.min(fadeSec, 2.0);
       try {
         gainNode.gain.cancelScheduledValues(outStart);
         gainNode.gain.setValueCurveAtTime(fadeOutCurve, outStart, outDur);
       } catch (_) {}
 
-      const riseSteps = [0.38, 0.68, 1.0];
-      const riseWait = Math.max(120, Math.floor((outDur * 1000) / riseSteps.length));
-      for (const mult of riseSteps) {
-        await sleep(riseWait);
-        setSpotifyVolumeSafe(safeVol * mult);
+      if (spVolumeAllowed) {
+        const riseSteps = [0.38, 0.68, 1.0];
+        const riseWait = Math.max(120, Math.floor((outDur * 1000) / riseSteps.length));
+        for (const mult of riseSteps) {
+          await sleep(riseWait);
+          setSpotifyVolumeSafe(safeVol * mult);
+        }
+      } else {
+        await sleep(Math.round(outDur * 1000));
       }
 
-      if (prep.forTrackId) lastBridgedForTrackId = prep.forTrackId;
       preparedBridge = null;
-      setBridgeStatus(`✓ Bridged into "${prep.nextTrack ? prep.nextTrack.title.slice(0, 24) : "next"}" · Vol restored ${safeVol}%`);
+      setBridgeStatus(`✓ Bridged into "${prep.nextTrack ? prep.nextTrack.title.slice(0, 24) : "next"}"!`);
       if (lastBridgeMeta && el.voteRow) {
         el.voteRow.style.display = "flex";
         if (el.voteLabel) el.voteLabel.textContent = `Rate ${lastBridgeMeta.title_m} (${lastBridgeMeta.score}% ${lastBridgeMeta.grade || ""}):`;
@@ -980,11 +1018,11 @@
       }
       return true;
     } catch (e) {
-      setBridgeStatus(`Bridge handoff error: ${e.message} — restoring Spotify volume.`);
+      setBridgeStatus(`Bridge handoff error: ${e.message}`);
       return false;
     } finally {
       try { if (srcNode) srcNode.stop(ctxTimeSafe(bridgeCtx) + 0.05); } catch (_) {}
-      await setSpotifyVolumeSafe(safeVol);
+      if (spVolumeAllowed) await setSpotifyVolumeSafe(safeVol);
       handoffBusy = false;
     }
   }
@@ -1360,10 +1398,11 @@
     }
 
     const pick = best.track;
+    // Mark queued BEFORE await so overlapping ticks never double-queue!
+    if (curTrackId) lastQueuedForTrackId = curTrackId;
     try {
       await spFetch(`/me/player/queue?uri=${encodeURIComponent(pick.uri)}`, { method: "POST" });
       playedUris.add(pick.uri);
-      if (curTrackId) lastQueuedForTrackId = curTrackId;
       const aiTxt = policyScore != null ? ` · Policy AI ${policyScore}/100` : "";
       const keyTxt = curTrackObj && curTrackObj.camelot ? ` · ${curTrackObj.camelot}→${pick.camelot}` : ` · ${pick.camelot}`;
       if (el.queueLog) {
@@ -1374,6 +1413,7 @@
         prepareBridgeForPair(curTrackId, curTrackObj, pick);
       }
     } catch (e) {
+      if (curTrackId && lastQueuedForTrackId === curTrackId) lastQueuedForTrackId = null;
       if (el.queueLog) el.queueLog.textContent = `Queue failed: ${e.message}`;
     }
   }
@@ -1381,18 +1421,20 @@
   function startPolling() {
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
-      if (!tokens || !tracks.length || handoffBusy) return;
+      if (!tokens || !tracks.length || handoffBusy || pollInFlight) return;
+      pollInFlight = true;
       try {
         const pb = await spFetch("/me/player");
         if (!pb || !pb.item) {
-          if (el.nowText) el.nowText.textContent = "Spotify idle — start playing in Spotify app";
+          if (el.nowText) el.nowText.textContent = "Spotify idle — tap ▶ Play or open Spotify app";
           if (el.testBridgeBtn) el.testBridgeBtn.disabled = true;
           return;
         }
         if (el.testBridgeBtn) el.testBridgeBtn.disabled = false;
         spIsPlaying = !!pb.is_playing;
         if (el.playPauseBtn) el.playPauseBtn.textContent = spIsPlaying ? "⏸ Pause" : "▶ Play";
-        const remainSec = Math.max(0, Math.round((pb.item.duration_ms - pb.progress_ms) / 1000));
+        const remainMs = Math.max(0, pb.item.duration_ms - pb.progress_ms);
+        const remainSec = Math.round(remainMs / 1000);
         const curVol = (pb.device && pb.device.volume_percent != null) ? pb.device.volume_percent : 80;
         if (el.nowText) el.nowText.textContent = `Playing: ${pb.item.name} (${remainSec}s left · vol ${curVol}%)`;
         const changed = currentPlayingId !== pb.item.id;
@@ -1403,24 +1445,25 @@
           id: pb.item.id, title: pb.item.name, bpm: 124, camelot: "8A",
           features: { energy: 0.72, danceability: 0.72, acousticness: 0.2, valence: 0.5, loudness: -8 }
         };
-        if (el.autoToggle && el.autoToggle.checked && pb.is_playing && remainSec <= 38 && lastQueuedForTrackId !== pb.item.id) {
+        // Stage 1: Pre-queue & start 8K bridge prep ONCE well in advance (38s left!)
+        if (el.autoToggle && el.autoToggle.checked && pb.is_playing && remainSec <= 38 && remainSec > 8 && lastQueuedForTrackId !== pb.item.id) {
           await queueBestNext(pb.item.id, curObj);
         }
-        // Trigger seamless pre-decoded bridge handoff near end of Song A!
-        const triggerLead = Math.max(4, Math.ceil(getBridgeFadeSec() + 3));
-        if (el.autoBridgeChk && el.autoBridgeChk.checked && pb.is_playing && remainSec <= triggerLead && lastBridgedForTrackId !== pb.item.id) {
+        // Stage 2: Trigger ONLY if the bridge is ACTUALLY pre-decoded & ready (NEVER pause late or cut Song B!)
+        const triggerLeadMs = Math.max(4200, Math.round(getBridgeFadeSec() * 1000) + 2200);
+        if (el.autoBridgeChk && el.autoBridgeChk.checked && pb.is_playing && remainMs <= triggerLeadMs && remainMs >= 1200 && lastBridgedForTrackId !== pb.item.id) {
           if (preparedBridge && preparedBridge.forTrackId === pb.item.id) {
-            await executeBridgeHandoff(preparedBridge, curVol);
+            await executeBridgeHandoff(preparedBridge, curVol, false);
           } else {
-            const fallbackNext = tracks.find((t) => !playedUris.has(t.uri) && t.id !== pb.item.id) || tracks[0];
-            if (fallbackNext) {
-              const p = await prepareBridgeForPair(pb.item.id, curObj, fallbackNext);
-              if (p) await executeBridgeHandoff(p, curVol);
-            }
+            lastBridgedForTrackId = pb.item.id;
+            setBridgeStatus("Bridge still rendering — skipped cleanly so Spotify transitions without pausing!");
           }
         }
-      } catch (_) {}
-    }, 1500);
+      } catch (_) {
+      } finally {
+        pollInFlight = false;
+      }
+    }, 1000);
   }
 
   el.connectBtn.addEventListener("click", startLogin);
@@ -1496,7 +1539,7 @@
         const curVol = (pb.device && pb.device.volume_percent != null) ? pb.device.volume_percent : 80;
         await spFetch(`/me/player/queue?uri=${encodeURIComponent(nextObj.uri)}`, { method: "POST" });
         const p = await prepareBridgeForPair(pb.item.id, curObj, nextObj);
-        if (p) await executeBridgeHandoff(p, curVol);
+        if (p) await executeBridgeHandoff(p, curVol, true);
       } catch (e) {
         setBridgeStatus(`Test handoff failed: ${e.message}`);
       }
