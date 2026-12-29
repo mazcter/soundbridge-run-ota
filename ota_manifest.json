@@ -2,13 +2,13 @@
     "native_version_code":  8,
     "version_code":  8,
     "version_name":  "1.7",
-    "web_version":  81,
-    "web_version_name":  "1.7.81",
+    "web_version":  82,
+    "web_version_name":  "1.7.82",
     "ota_files_prefix":  "/ota_files/",
     "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.7/SoundBridgeRun.apk",
     "apk_size_mb":  215.8,
     "apk_sha256":  "acb4f936ed8c311d1e9c98cecffa011814149574d39f61700eb005ffb538cb45",
-    "notes":  "v1.7 offline-complete: corpus_matcher.js + 8K offline search (1.2 MB) + cached playlist + SW fix",
+    "notes":  "Default Spotify auto-bridge (volume duck + pause/resume + overlap fade + test button)",
     "changelog":  [
                       {
                           "web_version":  71,
@@ -21,13 +21,19 @@
                           "web_version_name":  "1.7.81",
                           "notes":  "v1.7 offline-complete: corpus_matcher.js + 8K offline search (1.2 MB) + cached playlist + SW fix",
                           "updated_at":  "2026-12-28 13:46"
+                      },
+                      {
+                          "web_version":  82,
+                          "web_version_name":  "1.7.82",
+                          "notes":  "Default Spotify auto-bridge (volume duck + pause/resume + overlap fade + test button)",
+                          "updated_at":  "2026-12-29 13:26"
                       }
                   ],
-    "updated_at":  "2026-12-28 13:46:30",
+    "updated_at":  "2026-12-29 13:26:30",
     "files":  {
                   "index.html":  {
-                                     "sha256":  "7dbae89245d1cec2215973e03d871a5893addd9cadbb8e8e1f6430291c9b5456",
-                                     "size":  18492
+                                     "sha256":  "b0fc0ae738fa81684d8844f35258b2e713e1c895e08e26b91ec08c4727db8566",
+                                     "size":  19502
                                  },
                   "bridge.html":  {
                                       "sha256":  "9b9b73580d360d9e24031f3f17c79b5a4d78e5a915a2a7bf477ba433941c0986",
@@ -90,8 +96,8 @@
                                      "size":  49906
                                  },
                   "spotify_companion.js":  {
-                                               "sha256":  "5d52a488debab3ca3483e6ead45e3fe9fa651b6a397c95c1051d2804cba7e869",
-                                               "size":  40653
+                                               "sha256":  "c16bd07b21b83888563d9ce4d079e5e0d4fd3c2aec8342b5de4b4975bebc3b87",
+                                               "size":  52811
                                            },
                   "updater.js":  {
                                      "sha256":  "0ae602b16fe2acc1281292bde07b357467047ca9e3ef60e9bf2222202c5427d6",

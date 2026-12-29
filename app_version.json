@@ -4,6 +4,6 @@
     "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.7/SoundBridgeRun.apk",
     "apk_size_mb":  215.8,
     "apk_sha256":  "acb4f936ed8c311d1e9c98cecffa011814149574d39f61700eb005ffb538cb45",
-    "notes":  "v1.7 offline-complete: corpus_matcher.js + 8K offline search (1.2 MB) + cached playlist + SW fix",
-    "updated_at":  "2026-12-28 13:46:30"
+    "notes":  "Default Spotify auto-bridge (volume duck + pause/resume + overlap fade + test button)",
+    "updated_at":  "2026-12-29 13:26:30"
 }

@@ -226,10 +226,21 @@
         </div>
         <div class="btn-row" style="margin-top:6px;justify-content:space-between;">
           <label class="sub" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-            <input type="checkbox" id="spAutoQueueChk" checked /> Auto-queue #1 next (22s before end)
+            <input type="checkbox" id="spAutoQueueChk" checked /> Auto-queue #1 next (26s before end)
           </label>
           <button id="spQueueNowBtn" class="btn btn-sm" type="button" disabled>⏭ Queue Best Now</button>
         </div>
+        <div class="btn-row" style="margin-top:5px;justify-content:space-between;align-items:center;">
+          <label class="sub" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="spAutoBridgeChk" checked /> Auto-bridge (vol duck + pause/resume)
+          </label>
+          <button id="spTestBridgeBtn" class="btn btn-sm" type="button" disabled>🎛 Test Handoff</button>
+        </div>
+        <div class="btn-row" style="margin-top:4px;align-items:center;gap:8px;">
+          <span class="sub" style="white-space:nowrap;">Overlap fade: <b id="spBridgeFadeVal">1.8s</b></span>
+          <input id="spBridgeFadeInput" type="range" min="0.6" max="3.2" step="0.2" value="1.8" style="flex:1;" />
+        </div>
+        <div class="sub" id="spBridgeStatus" style="margin-top:4px;color:#93c5fd;">Auto-bridge ON (default): preloads 8K GPU bridge on Wi-Fi or local offline bridge anywhere. Note: Spotify REST has ~200–500 ms jitter.</div>
         <div class="sub" id="spNowText" style="margin-top:5px;">Spotify playback: idle</div>
         <div class="sub" id="spQueueLog" style="margin-top:3px;color:#6ee7b7;"></div>
 
@@ -269,7 +280,7 @@
         <summary class="sub" style="cursor:pointer;font-weight:700;">🔄 Auto-Updates &amp; Server Source</summary>
         <div class="sub" id="installedVerText" style="margin-top:6px;">Checking version…</div>
         <div class="btn-row" style="margin-top:6px;">
-          <input id="updateServerInput" type="url" placeholder="http://192.168.68.111:8000" style="flex:1;min-width:180px;background:#0f172a;color:#f1f5f9;border:1px solid var(--border);border-radius:10px;padding:6px 9px;font-size:0.74rem;" />
+          <input id="updateServerInput" type="url" placeholder="https://mazcter.github.io/soundbridge-run-ota" style="flex:1;min-width:180px;background:#0f172a;color:#f1f5f9;border:1px solid var(--border);border-radius:10px;padding:6px 9px;font-size:0.74rem;" />
           <button id="saveUpdateServerBtn" class="btn btn-sm" type="button">Save</button>
           <button id="checkUpdateBtn" class="btn btn-sm" type="button">↻ Check Now</button>
           <button id="cleanCacheBtn" class="btn btn-sm" type="button">🧹 Clean</button>
