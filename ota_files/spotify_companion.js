@@ -869,7 +869,7 @@
       };
       const rateA = bestRate(spA.bpm, bridgeBpmA || spA.bpm);
       const rateB = bestRate(spB.bpm, bridgeBpmB || spB.bpm);
-      preparedBridge = { forTrackId, nextTrack: spB, buffer, label, score, source, rateA, rateB, aiTool: aiDecision.tool, aiBackend: aiDecision.backend };
+      preparedBridge = { forTrackId, spA, nextTrack: spB, buffer, label, score, source, rateA, rateB, aiTool: aiDecision.tool, aiBackend: aiDecision.backend };
       setBridgeStatus(`✓ Ready (${source === "8k_song" ? "8K Song" : (source === "8k_gpu" ? "8K GPU" : "Offline")} ${score}% · ${aiDecision.tool} · rate ${rateA.toFixed(2)}→${rateB.toFixed(2)}x): ${label}`);
       return preparedBridge;
     } catch (e) {
@@ -946,14 +946,30 @@
         fadeInCurve[i] = Math.sin(0.5 * Math.PI * u) * volScale;
         fadeOutCurve[i] = Math.cos(0.5 * Math.PI * u) * volScale;
       }
-      gainNode.gain.setValueAtTime(0.001, now);
-      gainNode.gain.setValueCurveAtTime(fadeInCurve, now, Math.min(fadeSec, durSec * 0.35));
-      srcNode.connect(filterNode);
-      filterNode.connect(gainNode);
-      gainNode.connect(ctx.destination);
+      // Prefer trained MobileStemDJNet 16-curve neural automation directly on device!
+      const mdj = window.SoundBridgeMobileDJ;
+      let usedMdj = false;
+      if (mdj && mdj.ready && mdj.predictCurves) {
+        try {
+          const env = mdj.buildMetaEnvelope(prep.spA || {}, prep.nextTrack || {});
+          const curves = mdj.predictCurves(env);
+          if (curves && curves.length) {
+            const chain = mdj.applyCurvesToWebAudio(ctx, srcNode, ctx.destination, now, durSec, curves, volScale);
+            gainNode = chain.gain;
+            usedMdj = true;
+          }
+        } catch (_) {}
+      }
+      if (!usedMdj) {
+        gainNode.gain.setValueAtTime(0.001, now);
+        gainNode.gain.setValueCurveAtTime(fadeInCurve, now, Math.min(fadeSec, durSec * 0.35));
+        srcNode.connect(filterNode);
+        filterNode.connect(gainNode);
+        gainNode.connect(ctx.destination);
+      }
       srcNode.start(now);
 
-      setBridgeStatus(`🎛 Bridging (${prep.aiTool || "eq"} · ${rA.toFixed(2)}→${rB.toFixed(2)}x · ${prep.score}%)…`);
+      setBridgeStatus(`🎛 Bridging (${usedMdj ? "MobileStemDJNet" : (prep.aiTool || "eq")} · ${rA.toFixed(2)}→${rB.toFixed(2)}x · ${prep.score}%)…`);
 
       // Overlap Step 1: Let bridge swell IN for ~0.8–1.2s while ducking Spotify (only if allowed!)
       if (spVolumeAllowed) {
@@ -1480,13 +1496,16 @@
     el.bridgeVolInput.addEventListener("input", syncV);
     syncV();
   }
-  // Initialize & display real On-Device AI status immediately!
+  // Initialize & display real On-Device AI + MobileStemDJNet status immediately!
   setTimeout(async () => {
     const AI = window.SoundBridgeOnDeviceAI;
+    const mdj = window.SoundBridgeMobileDJ;
+    let mdjOk = false;
+    if (mdj && mdj.init) { mdjOk = await mdj.init(); }
     if (AI && AI.init) {
       await AI.init((msg) => { if (el.aiStatus) el.aiStatus.textContent = msg; });
       if (el.aiStatus && AI.ready) {
-        el.aiStatus.textContent = `🧠 On-Device AI Ready: ${AI.backend} · PolicyRanker + DirectorNet active`;
+        el.aiStatus.textContent = `🧠 On-Device AI Ready: ${AI.backend} · Policy + Director${mdjOk ? " + MobileStemDJNet" : ""}`;
       }
     }
   }, 800);

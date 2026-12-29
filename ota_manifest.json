@@ -2,13 +2,13 @@
     "native_version_code":  9,
     "version_code":  9,
     "version_name":  "1.8",
-    "web_version":  95,
-    "web_version_name":  "1.8.95",
+    "web_version":  96,
+    "web_version_name":  "1.8.96",
     "ota_files_prefix":  "/ota_files/",
     "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.8/SoundBridgeRun.apk",
     "apk_size_mb":  215.8,
     "apk_sha256":  "435b01c91e9e277093b0fc397fef2d0b767b869af714cfc59a2ffb697fc08507",
-    "notes":  "Fix random pauses \u0026 double-queues: single-flight locks + live trackId guards before pause/next + skip cleanly if bridge unready",
+    "notes":  "Trained MobileStemDJNet (113.6 KB, -77% vocal clash, -96.6% bass clash) + Bar-1 beat aligner",
     "changelog":  [
                       {
                           "web_version":  81,
@@ -37,7 +37,7 @@
                       {
                           "web_version":  94,
                           "web_version_name":  "1.8.94",
-                          "notes":  "Tight BPM lock + Ã‚Â±5% bridge rate glide + Spotify wake-up playback + Bridge Volume slider + On-Device DirectorNet AI",
+                          "notes":  "Tight BPM lock + Ãƒâ€šÃ‚Â±5% bridge rate glide + Spotify wake-up playback + Bridge Volume slider + On-Device DirectorNet AI",
                           "updated_at":  "2026-12-29 14:10"
                       },
                       {
@@ -45,13 +45,19 @@
                           "web_version_name":  "1.8.95",
                           "notes":  "Fix random pauses \u0026 double-queues: single-flight locks + live trackId guards before pause/next + skip cleanly if bridge unready",
                           "updated_at":  "2026-12-29 14:16"
+                      },
+                      {
+                          "web_version":  96,
+                          "web_version_name":  "1.8.96",
+                          "notes":  "Trained MobileStemDJNet (113.6 KB, -77% vocal clash, -96.6% bass clash) + Bar-1 beat aligner",
+                          "updated_at":  "2026-12-29 14:42"
                       }
                   ],
-    "updated_at":  "2026-12-29 14:16:54",
+    "updated_at":  "2026-12-29 14:42:44",
     "files":  {
                   "index.html":  {
-                                     "sha256":  "5d8ade5d6be19f1904b903e9bc86273bcc0aad22ce5161b12010ebe5d860c01d",
-                                     "size":  22676
+                                     "sha256":  "657432ac49dff73ec3a30d99f80bfd0efb43d9b0ffbe6f1f296785acbb1a8db1",
+                                     "size":  22724
                                  },
                   "bridge.html":  {
                                       "sha256":  "9b9b73580d360d9e24031f3f17c79b5a4d78e5a915a2a7bf477ba433941c0986",
@@ -105,6 +111,10 @@
                                          "sha256":  "c2dfaa83d6c6dd84a4067b9fe0aed5d9086a57fadb4217e1e5b88231db198ea1",
                                          "size":  33042
                                      },
+                  "mobile_dj_engine.js":  {
+                                              "sha256":  "bf5027a2e2c46e247742863fa360cd71f4d2fb46126effe4b1d2757033432475",
+                                              "size":  7768
+                                          },
                   "corpus_matcher.js":  {
                                             "sha256":  "0877c81f20955bf979124b9235d1776980c6ff055be2fb98dbeba4b8e3675823",
                                             "size":  23418
@@ -114,8 +124,8 @@
                                      "size":  49906
                                  },
                   "spotify_companion.js":  {
-                                               "sha256":  "b16157a236bfeaef9361f512a8c508a3ebbb51c2d319768327eb37d8b1957638",
-                                               "size":  79961
+                                               "sha256":  "662b3f1f62fcf4e58201ab53faa0cc47647a2a8e5646dc3841755d9e230d7f44",
+                                               "size":  80817
                                            },
                   "updater.js":  {
                                      "sha256":  "0ae602b16fe2acc1281292bde07b357467047ca9e3ef60e9bf2222202c5427d6",
@@ -165,6 +175,10 @@
                                                        "sha256":  "55d53b3280e68e0e89ee4e89669739b2ac7891eb0f8114378103de51756a2257",
                                                        "size":  58437
                                                    },
+                  "models/mobile_dj_net.json":  {
+                                                    "sha256":  "f968f5b23648e4cc46c5f6d3a38faa2f4a995110b0cdc45d89365ed6a6ec18a6",
+                                                    "size":  234389
+                                                },
                   "models/mobile_config.json":  {
                                                     "sha256":  "bee5603d47b70c099bf9733240934df9d3b065bda0bb9da40f7a321bf011b6ec",
                                                     "size":  1170

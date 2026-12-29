@@ -4,6 +4,6 @@
     "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.8/SoundBridgeRun.apk",
     "apk_size_mb":  215.8,
     "apk_sha256":  "435b01c91e9e277093b0fc397fef2d0b767b869af714cfc59a2ffb697fc08507",
-    "notes":  "Fix random pauses \u0026 double-queues: single-flight locks + live trackId guards before pause/next + skip cleanly if bridge unready",
-    "updated_at":  "2026-12-29 14:16:54"
+    "notes":  "Trained MobileStemDJNet (113.6 KB, -77% vocal clash, -96.6% bass clash) + Bar-1 beat aligner",
+    "updated_at":  "2026-12-29 14:42:44"
 }
