@@ -651,16 +651,21 @@
     let score = 0;
     let source = "offline";
 
-    // 1. Default: search ALL 7,999 songs for the best REAL bridge track M (A -> M -> B) — <0.8s total!
-    const mode = (el.bridgeModeSelect && el.bridgeModeSelect.value) || "song_8k";
+    // 1. DEFAULT: Match Spotify A ENDING -> Corpus C_A tail & Spotify B BEGINNING -> Corpus C_B head
+    //    (real-time BPM + Camelot + AST-527 genre + seam metrics), then run the EXACT SAME RTX 4060 HTDemucs bridge!
+    const mode = (el.bridgeModeSelect && el.bridgeModeSelect.value) || "pair_htdemucs_8k";
     const base = getServerBase();
+    const plName = (el.playlistSelect && el.playlistSelect.selectedOptions && el.playlistSelect.selectedOptions[0])
+      ? el.playlistSelect.selectedOptions[0].textContent : "";
+    const songAPayload = { ...spA, genre_hint: plName };
+    const songBPayload = { ...spB, genre_hint: plName };
     let offline8kBest = null;
     if (mode === "song_8k") {
       try {
         const cr = await fetchWithTimeout(`${base}/api/corpus_bridge_song_8k`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ song_a: spA, song_b: spB, dur_sec: 8.0, top_k: 5, pick_index: 0 })
+          body: JSON.stringify({ song_a: songAPayload, song_b: songBPayload, dur_sec: 8.0, top_k: 5, pick_index: 0 })
         }, 6500);
         if (cr && cr.ok) {
           const cData = await cr.json();
@@ -688,24 +693,36 @@
         const sr = await fetchWithTimeout(`${base}/api/corpus_search_8k`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ song_a: spA, song_b: spB, top_k: 1 })
-        }, 3500);
+          body: JSON.stringify({ song_a: songAPayload, song_b: songBPayload, top_k: 1 })
+        }, 4500);
         if (sr && sr.ok) {
           const sData = await sr.json();
           const best8k = sData && sData.matches && sData.matches[0];
           if (best8k && best8k.path_a && best8k.path_b) {
+            setBridgeStatus(`Matched ${best8k.title_a} [${best8k.genre_a}] → ${best8k.title_b} [${best8k.genre_b}] (${best8k.score}% ${best8k.grade}) — rendering HTDemucs GPU bridge…`);
             const br = await fetchWithTimeout(`${base}/api/corpus_bridge_8k`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ path_a: best8k.path_a, path_b: best8k.path_b })
-            }, 22000);
+            }, 26000);
             if (br && br.ok) {
               const bData = await br.json();
               if (bData && bData.audio_url) {
                 bridgeUrl = /^https?:\/\//i.test(bData.audio_url) ? bData.audio_url : `${base}${bData.audio_url}`;
-                label = `${best8k.title_a}→${best8k.title_b}`;
+                label = `${best8k.title_a} [${best8k.genre_a || "?"}] → ${best8k.title_b} [${best8k.genre_b || "?"}]`;
                 score = best8k.score;
                 source = "8k_gpu";
+                lastBridgeMeta = {
+                  index_a: best8k.index_a,
+                  index_m: best8k.index_a,
+                  index_b: best8k.index_b,
+                  title_m: `${best8k.title_a}→${best8k.title_b}`,
+                  score: best8k.score,
+                  grade: best8k.grade,
+                  genre: `${best8k.genre_a}→${best8k.genre_b}`,
+                  why_good: best8k.why_good || [],
+                  why_bad: best8k.why_bad || []
+                };
               }
             }
           }
@@ -900,12 +917,15 @@
       const tm = (ts && ts.metrics) || {};
       const verdictCol = m.verdict === "Strong" ? "#34d399" : (m.verdict === "Good" ? "#6ee7b7" : (m.verdict === "Partial" ? "#fbbf24" : "#f87171"));
       if (el.cmMetrics) {
+        const goodTxt = (m.why_good || []).length ? `<br><span style="color:#6ee7b7;">✓ ${m.why_good.map(esc).join(" · ")}</span>` : "";
+        const badTxt = (m.why_bad || []).length ? `<br><span style="color:#fca5a5;">⚠ ${m.why_bad.map(esc).join(" · ")}</span>` : "";
         el.cmMetrics.innerHTML =
-          `<b>8K Match #${idx + 1}:</b> <span style="color:${verdictCol};font-weight:700;">${m.score}% (${m.verdict})</span> — <b>${esc(m.title_a)} → ${esc(m.title_b)}</b><br>` +
-          `<b>Node Fit:</b> Song A ${m.breakdown.match_a}% · Song B ${m.breakdown.match_b}% · ΔBPM/ΔE Fit ${m.breakdown.delta_fit}% · Seam TS ${m.breakdown.seam_ts}%<br>` +
-          `<b>Matched Specs:</b> ${br.bpm_a}→${br.bpm_b} BPM · ${esc(br.key_a)}→${esc(br.key_b)} · Fit ${br.camelot_fit} · ${br.duration_sec}s (${esc(br.strategy)})<br>` +
+          `<b>8K Pair #${idx + 1}:</b> <span style="color:${verdictCol};font-weight:700;">${m.score}% (${m.grade || m.verdict})</span> — <b>${esc(m.title_a)} [${esc(m.genre_a || "?")}] → ${esc(m.title_b)} [${esc(m.genre_b || "?")}]</b><br>` +
+          `<b>Ending→Head Fit:</b> A_end ${m.breakdown.match_a}% · B_start ${m.breakdown.match_b}% · Genre ${m.breakdown.genre_fit != null ? m.breakdown.genre_fit : "?"}% · ΔBPM/ΔE ${m.breakdown.delta_fit}% · Seam TS ${m.breakdown.seam_ts}%<br>` +
+          `<b>HTDemucs Bridge:</b> ${br.bpm_a}→${br.bpm_b} BPM · ${esc(br.key_a)}→${esc(br.key_b)} · Fit ${br.camelot_fit} · ${br.duration_sec}s (${esc(br.strategy)})<br>` +
           `<b>Real Audio Time-Series:</b> Tail ${tm.tailSlopeDbPerSec >= 0 ? "+" : ""}${tm.tailSlopeDbPerSec} dB/s (${tm.tailProfile}) → Bridge ${tm.bridgeSlopeDbPerSec >= 0 ? "+" : ""}${tm.bridgeSlopeDbPerSec} dB/s → Head ${tm.headSlopeDbPerSec >= 0 ? "+" : ""}${tm.headSlopeDbPerSec} dB/s (${tm.headProfile})<br>` +
           `<b>Seam Continuity:</b> Jumps ${tm.seamJumpADb >= 0 ? "+" : ""}${tm.seamJumpADb} / ${tm.seamJumpBDb >= 0 ? "+" : ""}${tm.seamJumpBDb} dB · Bass ${tm.bassContinuityPct}% · Brightness Δ ${tm.centroidShiftHz} Hz · Onset ${tm.onsetContinuityPct}% · Energy Ret ${tm.energyRetentionPct}%` +
+          goodTxt + badTxt +
           (active8kSpMeta ? `<br><span style="opacity:0.78;">Searched ${active8kSpMeta.corpus_count.toLocaleString()} songs (${(active8kSpMeta.possible_pairs / 1e6).toFixed(1)}M pairs) in ${active8kSpMeta.search_ms} ms.</span>` : "");
       }
       if (el.cmAudio) {
@@ -929,9 +949,13 @@
       if (el.cmStatus) el.cmStatus.textContent = "Pick two different Spotify songs (A and B).";
       return;
     }
-    const mode = (el.bridgeModeSelect && el.bridgeModeSelect.value) || "song_8k";
     const base = getServerBase();
     if (el.cmSearch8kBtn) el.cmSearch8kBtn.disabled = true;
+    const mode = (el.bridgeModeSelect && el.bridgeModeSelect.value) || "pair_htdemucs_8k";
+    const plName = (el.playlistSelect && el.playlistSelect.selectedOptions && el.playlistSelect.selectedOptions[0])
+      ? el.playlistSelect.selectedOptions[0].textContent : "";
+    const songAPayload = { ...spA, genre_hint: plName };
+    const songBPayload = { ...spB, genre_hint: plName };
 
     if (mode === "song_8k") {
       if (el.cmStatus) el.cmStatus.textContent = `Finding best single 8K bridge song M (A→M→B) on ${base}…`;
@@ -1013,7 +1037,7 @@
       const r = await fetch(`${base}/api/corpus_search_8k`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ song_a: spA, song_b: spB, top_k: 5 })
+        body: JSON.stringify({ song_a: songAPayload, song_b: songBPayload, top_k: 5 })
       });
       const res = await r.json();
       if (!r.ok) throw new Error(res.error || `HTTP ${r.status}`);
@@ -1258,7 +1282,7 @@
           id: pb.item.id, title: pb.item.name, bpm: 124, camelot: "8A",
           features: { energy: 0.72, danceability: 0.72, acousticness: 0.2, valence: 0.5, loudness: -8 }
         };
-        if (el.autoToggle && el.autoToggle.checked && pb.is_playing && remainSec <= 26 && lastQueuedForTrackId !== pb.item.id) {
+        if (el.autoToggle && el.autoToggle.checked && pb.is_playing && remainSec <= 38 && lastQueuedForTrackId !== pb.item.id) {
           await queueBestNext(pb.item.id, curObj);
         }
         // Trigger seamless pre-decoded bridge handoff near end of Song A!

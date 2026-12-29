@@ -242,7 +242,7 @@
         <div class="sub" id="spGpuStatus" style="margin-top:3px;color:#cbd5e1;">8K Server: checking…</div>
         <div class="btn-row" style="margin-top:6px;justify-content:space-between;">
           <label class="sub" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-            <input type="checkbox" id="spAutoQueueChk" checked /> Auto-queue #1 next (26s left)
+            <input type="checkbox" id="spAutoQueueChk" checked /> Auto-queue #1 next (38s left)
           </label>
           <button id="spTestBridgeBtn" class="btn btn-sm" type="button" disabled>🎛 Test Handoff</button>
         </div>
@@ -259,8 +259,8 @@
         <div class="btn-row" style="margin-top:4px;align-items:center;gap:8px;">
           <span class="sub" style="white-space:nowrap;">Mode:</span>
           <select id="spBridgeModeSelect" class="section-select" style="flex:1;margin-left:0;">
-            <option value="song_8k" selected>8K Bridge Song (A→M→B, fast &lt;0.5s)</option>
-            <option value="pair_htdemucs_8k">8K Paired HTDemucs GPU (~15s)</option>
+            <option value="pair_htdemucs_8k" selected>2-Song Corpus Match + HTDemucs Bridge (A_end≈C_A → C_B≈B_start)</option>
+            <option value="song_8k">Single 8K Bridge Song (A→M→B, fast &lt;0.5s)</option>
           </select>
         </div>
         <div class="btn-row" style="margin-top:4px;align-items:center;gap:8px;">
@@ -294,7 +294,7 @@
             <select id="cmSongBSelect" class="section-select" style="flex:1;margin-left:0;" disabled><option value="">Song B…</option></select>
           </div>
           <div class="btn-row" style="margin-top:6px;">
-            <button id="cmSearch8kBtn" class="btn btn-sm" style="background:#0ea5e9;color:#082f49;border:none;font-weight:800;" type="button" disabled>⚡ Find 8K Bridge Song (A→M→B)</button>
+            <button id="cmSearch8kBtn" class="btn btn-sm" style="background:#0ea5e9;color:#082f49;border:none;font-weight:800;" type="button" disabled>⚡ Match 2 Corpus Songs + HTDemucs</button>
             <button id="cmRunBtn" class="btn btn-sm" type="button" disabled>Offline 5-Song</button>
             <button id="cmPlayBtn" class="btn btn-sm" type="button" disabled>▶ Preview</button>
           </div>

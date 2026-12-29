@@ -2,13 +2,13 @@
     "native_version_code":  9,
     "version_code":  9,
     "version_name":  "1.8",
-    "web_version":  92,
-    "web_version_name":  "1.8.92",
+    "web_version":  93,
+    "web_version_name":  "1.8.93",
     "ota_files_prefix":  "/ota_files/",
     "apk_url":  "https://github.com/mazcter/soundbridge-run-ota/releases/download/v1.8/SoundBridgeRun.apk",
     "apk_size_mb":  215.8,
     "apk_sha256":  "435b01c91e9e277093b0fc397fef2d0b767b869af714cfc59a2ffb697fc08507",
-    "notes":  "AST-527 genre matching + BridgeRankerV2 (Spearman 0.810, MAE 5.77) + why-diagnostics + playtime feedback",
+    "notes":  "Default 2-song corpus match (A_end-\u003eC_A tail, C_B head-\u003eB_start) + AST genre hints + HTDemucs bridge at 38s lead",
     "changelog":  [
                       {
                           "web_version":  81,
@@ -27,13 +27,19 @@
                           "web_version_name":  "1.8.92",
                           "notes":  "AST-527 genre matching + BridgeRankerV2 (Spearman 0.810, MAE 5.77) + why-diagnostics + playtime feedback",
                           "updated_at":  "2026-12-29 14:00"
+                      },
+                      {
+                          "web_version":  93,
+                          "web_version_name":  "1.8.93",
+                          "notes":  "Default 2-song corpus match (A_end-\u003eC_A tail, C_B head-\u003eB_start) + AST genre hints + HTDemucs bridge at 38s lead",
+                          "updated_at":  "2026-12-29 14:05"
                       }
                   ],
-    "updated_at":  "2026-12-29 14:00:19",
+    "updated_at":  "2026-12-29 14:05:30",
     "files":  {
                   "index.html":  {
-                                     "sha256":  "f6f1cf3dfb5723dc70c0879bfbaf1755f722fcb9eb95ef31ef6036fe834fa410",
-                                     "size":  22109
+                                     "sha256":  "21a17b2a59de39b7f85e9d2baf7bd3b05ca1daa0f7c8f2a3a3400c513a2e0422",
+                                     "size":  22156
                                  },
                   "bridge.html":  {
                                       "sha256":  "9b9b73580d360d9e24031f3f17c79b5a4d78e5a915a2a7bf477ba433941c0986",
@@ -96,8 +102,8 @@
                                      "size":  49906
                                  },
                   "spotify_companion.js":  {
-                                               "sha256":  "849d2b2a8b93a7b789542e43560583cfbf8b3d17fd0e8bb34af5ff06162a5f81",
-                                               "size":  69271
+                                               "sha256":  "ce469012b31304c44f5c32e8e97c8d340df0229fe236992b7ae2b7e0199dfdf4",
+                                               "size":  71235
                                            },
                   "updater.js":  {
                                      "sha256":  "0ae602b16fe2acc1281292bde07b357467047ca9e3ef60e9bf2222202c5427d6",
